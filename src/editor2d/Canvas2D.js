@@ -466,13 +466,61 @@ export class Canvas2D {
       this.drawGhost(ctx, ghost);
     }
 
-    // 9. Walk-in tour camera indicator on 2D plan
+    // 9. Overall House Exterior Dimension Lines (Length × Width)
+    this.drawHouseDimensions(ctx);
+
+    // 10. Walk-in tour camera indicator on 2D plan
     if (this.walkCamera) {
       this.drawWalkIndicator(ctx, this.walkCamera);
     }
 
-    // 10. Scale bar
+    // 11. Scale bar
     this.drawScaleBar(ctx);
+  }
+
+  drawHouseDimensions(ctx) {
+    const m = this.store.getHouseMetrics();
+    if (!m.hasWalls || m.lengthM < 0.5) return;
+
+    const topL = this.worldToScreen(m.minX, m.minZ);
+    const topR = this.worldToScreen(m.maxX, m.minZ);
+    const botL = this.worldToScreen(m.minX, m.maxZ);
+    const offset = 28;
+
+    ctx.save();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.4;
+
+    // Top overall House Length line
+    const ty = topL.y - offset;
+    ctx.beginPath();
+    ctx.moveTo(topL.x, topL.y - 6);
+    ctx.lineTo(topL.x, ty - 5);
+    ctx.moveTo(topR.x, topR.y - 6);
+    ctx.lineTo(topR.x, ty - 5);
+    ctx.moveTo(topL.x, ty);
+    ctx.lineTo(topR.x, ty);
+    ctx.stroke();
+    this.drawPillLabel(ctx, (topL.x + topR.x) / 2, ty, `Length: ${this.store.formatLength(m.lengthM)}`, '#0f172a');
+
+    // Left overall House Width line
+    const lx = topL.x - offset;
+    ctx.beginPath();
+    ctx.moveTo(topL.x - 6, topL.y);
+    ctx.lineTo(lx - 5, topL.y);
+    ctx.moveTo(botL.x - 6, botL.y);
+    ctx.lineTo(lx - 5, botL.y);
+    ctx.moveTo(lx, topL.y);
+    ctx.lineTo(lx, botL.y);
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(lx, (topL.y + botL.y) / 2);
+    ctx.rotate(-Math.PI / 2);
+    this.drawPillLabel(ctx, 0, 0, `Width: ${this.store.formatLength(m.widthM)}`, '#0f172a');
+    ctx.restore();
+
+    ctx.restore();
   }
 
   drawGrid(ctx) {
@@ -566,11 +614,20 @@ export class Canvas2D {
     ctx.strokeRect(p1.x, p1.y, w, h);
 
     if (f.label && this.zoom > 18) {
-      ctx.fillStyle = 'rgba(51, 65, 85, 0.45)';
-      ctx.font = `600 ${Math.min(13, Math.max(9, this.zoom * 0.3))}px Inter, system-ui, sans-serif`;
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.62)';
+      ctx.font = `700 ${Math.min(12.5, Math.max(9, this.zoom * 0.28))}px Inter, system-ui, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(f.label.toUpperCase(), p1.x + w / 2, p1.y + h / 2);
+      ctx.fillText(f.label.toUpperCase(), p1.x + w / 2, p1.y + h / 2 - 6);
+      if (this.zoom > 22 && w > 64 && h > 42) {
+        ctx.fillStyle = 'rgba(51, 65, 85, 0.52)';
+        ctx.font = `600 ${Math.min(10, Math.max(8, this.zoom * 0.22))}px Inter, system-ui, sans-serif`;
+        ctx.fillText(
+          `${this.store.formatLength(f.w)} × ${this.store.formatLength(f.d)} • ${this.store.formatArea(f.w * f.d)}`,
+          p1.x + w / 2,
+          p1.y + h / 2 + 8
+        );
+      }
     }
   }
 
@@ -690,7 +747,8 @@ export class Canvas2D {
     // Custom architectural 2D symbols per item type
     if (item.type === 'stove') {
       this.roundRect(ctx, -w / 2, -d / 2, w, d, 3, baseColor, '#334155');
-      // 4 stove burners
+      // 4 stove burners with lit flame glow!
+      const isLit = item.stoveFlame !== 'off';
       const bx = w * 0.23;
       const bz = d * 0.22;
       const r = Math.min(w, d) * 0.14;
@@ -700,10 +758,16 @@ export class Canvas2D {
         ctx.fillStyle = '#1e293b';
         ctx.fill();
         ctx.beginPath();
-        ctx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
-        ctx.strokeStyle = '#f97316';
-        ctx.lineWidth = 1.2;
+        ctx.arc(cx, cy, r * 0.65, 0, Math.PI * 2);
+        ctx.strokeStyle = isLit ? '#38bdf8' : '#64748b';
+        ctx.lineWidth = isLit ? 1.8 : 1;
         ctx.stroke();
+        if (isLit) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r * 0.32, 0, Math.PI * 2);
+          ctx.fillStyle = '#fb923c';
+          ctx.fill();
+        }
       }
       // Front oven handle
       ctx.fillStyle = '#475569';

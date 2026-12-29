@@ -28,6 +28,7 @@ export class Store {
       gridSize: 0.25,
       units: 'ft',
       timeOfDay: 'day', // 'day' | 'sunset' | 'night'
+      weather: 'snow', // 'clear' | 'snow'
       autoTour: false,
       showRoof: false,
     };
@@ -366,5 +367,253 @@ export class Store {
       return `${ft.toFixed(1)} ft`;
     }
     return `${meters.toFixed(2)} m`;
+  }
+
+  formatArea(sqMeters) {
+    if (this.ui.units === 'ft') {
+      const sqft = sqMeters * 10.7639;
+      return `${Math.round(sqft).toLocaleString()} sq ft`;
+    }
+    return `${sqMeters.toFixed(1)} m²`;
+  }
+
+  getHouseMetrics() {
+    const walls = this.plan.walls;
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const w of walls) {
+      minX = Math.min(minX, w.x1, w.x2);
+      maxX = Math.max(maxX, w.x1, w.x2);
+      minZ = Math.min(minZ, w.z1, w.z2);
+      maxZ = Math.max(maxZ, w.z1, w.z2);
+    }
+    const hasWalls = Number.isFinite(minX);
+    const lengthM = hasWalls ? maxX - minX : 0;
+    const widthM = hasWalls ? maxZ - minZ : 0;
+
+    // Classify indoor accommodation vs garage vs outdoor decks/driveways
+    const outdoorMaterials = new Set(['deck', 'stone']);
+    const outdoorLabelRe = /deck|patio|terrace|driveway|entry|path|porch|yard/i;
+    const garageLabelRe = /garage/i;
+
+    let indoorAreaM2 = 0;
+    let garageAreaM2 = 0;
+    let outdoorAreaM2 = 0;
+    const rooms = [];
+
+    // Avoid double-counting overlapping base floor if sub-rooms sit inside main living floor
+    // Calculate bounding area per room zone cleanly
+    for (const f of this.plan.floors) {
+      const area = f.w * f.d;
+      const lbl = f.label || f.material;
+      const isOutdoor = outdoorMaterials.has(f.material) || outdoorLabelRe.test(lbl);
+      const isGarage = garageLabelRe.test(lbl);
+
+      if (isOutdoor) {
+        outdoorAreaM2 += area;
+      } else if (isGarage) {
+        garageAreaM2 += area;
+        rooms.push({ id: f.id, label: lbl, w: f.w, d: f.d, area, kind: 'garage' });
+      } else {
+        rooms.push({ id: f.id, label: lbl, w: f.w, d: f.d, area, kind: 'indoor' });
+      }
+    }
+
+    // Compute accurate union indoor footprint (so overlapping base wood + tile rooms aren't double-counted!)
+    const indoorFloors = this.plan.floors.filter((f) => {
+      const lbl = f.label || f.material;
+      return !outdoorMaterials.has(f.material) && !outdoorLabelRe.test(lbl) && !garageLabelRe.test(lbl);
+    });
+    if (indoorFloors.length > 0) {
+      let fxMin = Infinity, fxMax = -Infinity, fzMin = Infinity, fzMax = -Infinity;
+      for (const f of indoorFloors) {
+        fxMin = Math.min(fxMin, f.x);
+        fxMax = Math.max(fxMax, f.x + f.w);
+        fzMin = Math.min(fzMin, f.z);
+        fzMax = Math.max(fzMax, f.z + f.d);
+      }
+      const step = 0.25;
+      let cells = 0;
+      for (let x = fxMin + step / 2; x < fxMax; x += step) {
+        for (let z = fzMin + step / 2; z < fzMax; z += step) {
+          for (const f of indoorFloors) {
+            if (x >= f.x && x <= f.x + f.w && z >= f.z && z <= f.z + f.d) {
+              cells++;
+              break;
+            }
+          }
+        }
+      }
+      indoorAreaM2 = cells * step * step;
+    }
+
+    // Estimate accommodation capacity from beds/bunk beds/sofas
+    let beds = 0;
+    let sleepCapacity = 0;
+    let baths = 0;
+    for (const item of this.plan.items) {
+      if (item.type === 'queen_bed') { beds += 1; sleepCapacity += 2; }
+      else if (item.type === 'kids_bunk_bed') { beds += 1; sleepCapacity += 2; }
+      else if (item.type === 'toilet') { baths += 1; }
+    }
+
+    return {
+      hasWalls,
+      minX, maxX, minZ, maxZ,
+      lengthM,
+      widthM,
+      footprintM2: lengthM * widthM,
+      indoorAreaM2,
+      garageAreaM2,
+      outdoorAreaM2,
+      totalBuiltM2: indoorAreaM2 + garageAreaM2,
+      beds,
+      baths,
+      sleepCapacity: Math.max(sleepCapacity, beds * 2),
+      rooms,
+    };
+  }
+
+  // Generate a custom-sized furnished house floor plan to exact user dimensions (meters)
+  generateCustomHouse({ lengthM = 14, widthM = 10, wallHeight = 2.95, includeGarage = true, includeGym = true, includeKids = true }) {
+    const L = Math.max(6, Math.min(26, lengthM));
+    const W = Math.max(5, Math.min(20, widthM));
+    const hL = L / 2;
+    const hW = W / 2;
+    const splitZ = 0.4; // living/kitchen north, bedrooms/bath south
+    const kitX = hL * 0.12;
+    const bedX = -hL * 0.18;
+    const bathX = hL * 0.42;
+
+    const walls = [
+      { id: 'cw_n', x1: -hL, z1: -hW, x2: hL, z2: -hW, height: wallHeight, thickness: 0.2, color: '#f4f1ea' },
+      { id: 'cw_e', x1: hL, z1: -hW, x2: hL, z2: hW, height: wallHeight, thickness: 0.2, color: '#f4f1ea' },
+      { id: 'cw_s', x1: hL, z1: hW, x2: -hL, z2: hW, height: wallHeight, thickness: 0.2, color: '#f4f1ea' },
+      { id: 'cw_w', x1: -hL, z1: hW, x2: -hL, z2: -hW, height: wallHeight, thickness: 0.2, color: '#f4f1ea' },
+      // Master bedroom walls
+      { id: 'cw_bn', x1: -hL, z1: splitZ, x2: bedX, z2: splitZ, height: wallHeight, thickness: 0.14, color: '#f7f5f0' },
+      { id: 'cw_be', x1: bedX, z1: splitZ, x2: bedX, z2: hW, height: wallHeight, thickness: 0.14, color: '#f7f5f0' },
+      // Bathroom walls
+      { id: 'cw_ban', x1: bathX, z1: splitZ, x2: hL, z2: splitZ, height: wallHeight, thickness: 0.14, color: '#f7f5f0' },
+      { id: 'cw_baw', x1: bathX, z1: splitZ, x2: bathX, z2: hW, height: wallHeight, thickness: 0.14, color: '#f7f5f0' },
+    ];
+
+    const openings = [
+      { id: 'co_front', wallId: 'cw_s', type: 'door_single', t: 0.45, width: 1.05, height: 2.15, sillHeight: 0, color: '#7c4d2b' },
+      { id: 'co_patio', wallId: 'cw_n', type: 'door_double', t: 0.28, width: Math.min(2.4, L * 0.24), height: 2.18, sillHeight: 0, color: '#334155' },
+      { id: 'co_kwin', wallId: 'cw_n', type: 'window_std', t: 0.72, width: 1.5, height: 1.28, sillHeight: 0.95, color: '#334155' },
+      { id: 'co_bwin', wallId: 'cw_s', type: 'window_std', t: 0.78, width: 1.5, height: 1.30, sillHeight: 0.88, color: '#334155' },
+      { id: 'co_bdoor', wallId: 'cw_be', type: 'door_single', t: 0.25, width: 0.92, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+      { id: 'co_badoor', wallId: 'cw_baw', type: 'door_single', t: 0.25, width: 0.88, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+    ];
+
+    const floors = [
+      { id: 'cf_main', x: -hL, z: -hW, w: L, d: W, material: 'wood', label: 'Living & Dining' },
+      { id: 'cf_kit', x: kitX, z: -hW, w: hL - kitX, d: hW + splitZ, material: 'tile', label: 'Kitchen & Laundry' },
+      { id: 'cf_bed', x: -hL, z: splitZ, w: bedX - (-hL), d: hW - splitZ, material: 'carpet', label: 'Master Bedroom' },
+      { id: 'cf_bath', x: bathX, z: splitZ, w: hL - bathX, d: hW - splitZ, material: 'tile', label: 'Bathroom' },
+      { id: 'cf_deck', x: -hL, z: -hW - 3.2, w: L * 0.65, d: 3.2, material: 'deck', label: 'Back Deck' },
+    ];
+
+    const items = [
+      // Living & Running TV & AC
+      { id: 'ci_sec', type: 'sectional', x: -hL + 1.8, z: -hW * 0.45, rotation: Math.PI / 2, scale: 1 },
+      { id: 'ci_tv', type: 'tv_console', x: kitX - 0.9, z: -hW * 0.45, rotation: -Math.PI / 2, scale: 1, tvChannel: 'ocean' },
+      { id: 'ci_ac1', type: 'ac_indoor', x: -hL + 0.22, z: -hW + 1.0, rotation: Math.PI / 2, scale: 1 },
+      { id: 'ci_acout', type: 'ac_outdoor', x: -hL - 0.55, z: -hW + 1.0, rotation: -Math.PI / 2, scale: 1 },
+      // Kitchen w/ lit stove & Laundry
+      { id: 'ci_stove', type: 'stove', x: hL - 0.55, z: -hW + 1.8, rotation: -Math.PI / 2, scale: 1, stoveFlame: 'high' },
+      { id: 'ci_sink', type: 'kitchen_sink', x: (kitX + hL) / 2, z: -hW + 0.45, rotation: 0, scale: 1 },
+      { id: 'ci_fridge', type: 'fridge', x: kitX + 0.65, z: -hW + 0.5, rotation: 0, scale: 1 },
+      { id: 'ci_washer', type: 'washer', x: hL - 0.55, z: splitZ - 0.6, rotation: -Math.PI / 2, scale: 1 },
+      { id: 'ci_dryer', type: 'dryer', x: hL - 0.55, z: splitZ - 1.35, rotation: -Math.PI / 2, scale: 1 },
+      // Bedroom w/ clothes wardrobe
+      { id: 'ci_bed', type: 'queen_bed', x: -hL + 1.3, z: (splitZ + hW) / 2, rotation: Math.PI / 2, scale: 1 },
+      { id: 'ci_ward', type: 'wardrobe', x: bedX - 1.1, z: splitZ + 0.48, rotation: 0, scale: 1, wardrobeOpen: true },
+      // Bathroom
+      { id: 'ci_tub', type: 'bathtub', x: hL - 1.1, z: hW - 0.55, rotation: Math.PI, scale: 1 },
+      { id: 'ci_van', type: 'vanity', x: (bathX + hL) / 2, z: splitZ + 0.45, rotation: 0, scale: 1 },
+      { id: 'ci_toi', type: 'toilet', x: bathX + 0.55, z: hW - 0.55, rotation: Math.PI, scale: 1 },
+      // Plants & Trees
+      { id: 'ci_p1', type: 'monstera', x: -hL + 0.6, z: splitZ - 0.55, rotation: 0.3, scale: 1 },
+      { id: 'ci_p2', type: 'fiddle_fig', x: kitX - 0.6, z: -hW + 0.65, rotation: 0, scale: 1 },
+      { id: 'ci_t1', type: 'oak_tree', x: -hL - 4.2, z: -hW - 2.4, rotation: 0, scale: 1 },
+      { id: 'ci_t2', type: 'pine_tree', x: hL + 4.5, z: -hW - 3.0, rotation: 0, scale: 1 },
+    ];
+
+    if (includeKids) {
+      const kw = 3.6;
+      const kd = Math.min(W * 0.72, 6.0);
+      walls.push(
+        { id: 'cw_kn', x1: -hL - kw, z1: -kd / 2, x2: -hL, z2: -kd / 2, height: wallHeight, thickness: 0.18, color: '#eef4ff' },
+        { id: 'cw_kw', x1: -hL - kw, z1: -kd / 2, x2: -hL - kw, z2: kd / 2, height: wallHeight, thickness: 0.18, color: '#eef4ff' },
+        { id: 'cw_ks', x1: -hL - kw, z1: kd / 2, x2: -hL, z2: kd / 2, height: wallHeight, thickness: 0.18, color: '#eef4ff' }
+      );
+      openings.push(
+        { id: 'co_kdoor', wallId: 'cw_w', type: 'door_single', t: 0.58, width: 0.92, height: 2.1, sillHeight: 0, color: '#3b82f6' },
+        { id: 'co_kwin2', wallId: 'cw_kw', type: 'window_wide', t: 0.5, width: 2.0, height: 1.35, sillHeight: 0.85, color: '#334155' }
+      );
+      floors.push({ id: 'cf_kids', x: -hL - kw, z: -kd / 2, w: kw, d: kd, material: 'playfloor', label: 'Kids Place' });
+      items.push(
+        { id: 'ci_kbunk', type: 'kids_bunk_bed', x: -hL - kw + 0.8, z: kd / 2 - 1.3, rotation: 0, scale: 1 },
+        { id: 'ci_kmat', type: 'kids_playmat', x: -hL - kw / 2, z: -0.4, rotation: 0, scale: 1 },
+        { id: 'ci_ktp', type: 'kids_teepee', x: -hL - kw + 0.95, z: -kd / 2 + 0.95, rotation: 0.6, scale: 1 }
+      );
+    }
+
+    if (includeGarage) {
+      const gw = 5.4;
+      const gd = Math.min(W * 0.78, 6.8);
+      const gz1 = hW - gd;
+      walls.push(
+        { id: 'cw_gn', x1: hL, z1: gz1, x2: hL + gw, z2: gz1, height: wallHeight + 0.1, thickness: 0.2, color: '#e8ecef' },
+        { id: 'cw_ge', x1: hL + gw, z1: gz1, x2: hL + gw, z2: hW, height: wallHeight + 0.1, thickness: 0.2, color: '#e8ecef' },
+        { id: 'cw_gs', x1: hL + gw, z1: hW, x2: hL, z2: hW, height: wallHeight + 0.1, thickness: 0.2, color: '#e8ecef' }
+      );
+      openings.push(
+        { id: 'co_gdoor', wallId: 'cw_gs', type: 'garage_door', t: 0.5, width: 3.6, height: 2.35, sillHeight: 0, color: '#e2e8f0', garageOpen: true },
+        { id: 'co_gin', wallId: 'cw_e', type: 'door_single', t: 0.42, width: 0.92, height: 2.1, sillHeight: 0, color: '#64748b' }
+      );
+      floors.push(
+        { id: 'cf_gar', x: hL, z: gz1, w: gw, d: gd, material: 'concrete', label: 'Garage' },
+        { id: 'cf_drv', x: hL + 0.3, z: hW, w: gw - 0.6, d: 4.8, material: 'concrete', label: 'Driveway' }
+      );
+      items.push(
+        { id: 'ci_car', type: 'car', x: hL + 2.0, z: hW - 2.9, rotation: 0, scale: 1, color: '#dc2626' },
+        { id: 'ci_cyc', type: 'bicycle', x: hL + 4.3, z: hW - 2.8, rotation: -0.15, scale: 1, color: '#10b981' }
+      );
+
+      if (includeGym) {
+        const gymD = 3.2;
+        walls.push(
+          { id: 'cw_gymn', x1: hL, z1: gz1 - gymD, x2: hL + gw, z2: gz1 - gymD, height: wallHeight, thickness: 0.18, color: '#eef2f6' },
+          { id: 'cw_gyme', x1: hL + gw, z1: gz1 - gymD, x2: hL + gw, z2: gz1, height: wallHeight, thickness: 0.18, color: '#eef2f6' }
+        );
+        if (gz1 - gymD < -hW) {
+          walls.push({ id: 'cw_gymw', x1: hL, z1: gz1 - gymD, x2: hL, z2: -hW, height: wallHeight, thickness: 0.18, color: '#eef2f6' });
+        }
+        openings.push(
+          { id: 'co_gymd', wallId: 'cw_gn', type: 'door_single', t: 0.22, width: 0.92, height: 2.1, sillHeight: 0, color: '#334155' },
+          { id: 'co_gymw', wallId: 'cw_gymn', type: 'window_wide', t: 0.52, width: 2.2, height: 1.4, sillHeight: 0.78, color: '#334155' }
+        );
+        floors.push({ id: 'cf_gym', x: hL, z: gz1 - gymD, w: gw, d: gymD, material: 'gymfloor', label: 'Home Gym' });
+        items.push(
+          { id: 'ci_trd', type: 'treadmill', x: hL + 1.1, z: gz1 - gymD / 2, rotation: Math.PI, scale: 1 },
+          { id: 'ci_bp', type: 'bench_press', x: hL + 3.4, z: gz1 - gymD / 2, rotation: 0, scale: 1 },
+          { id: 'ci_dr', type: 'dumbbell_rack', x: hL + gw - 0.5, z: gz1 - gymD / 2, rotation: -Math.PI / 2, scale: 1 }
+        );
+      }
+    }
+
+    this.plan = {
+      name: `Custom Home (${this.formatLength(L)} × ${this.formatLength(W)})`,
+      roofColor: '#334155',
+      walls,
+      openings,
+      floors,
+      items,
+    };
+    this.ui.selection = null;
+    this.pushHistory();
+    this.notify('all');
   }
 }

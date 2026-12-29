@@ -19,6 +19,13 @@ function makeProceduralTexture(kind) {
       ctx.fillStyle = i % 2 === 0 ? 'rgba(68, 124, 48, 0.45)' : 'rgba(130, 184, 92, 0.35)';
       ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 6);
     }
+  } else if (kind === 'snow') {
+    ctx.fillStyle = '#e8f1f8';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = i % 3 === 0 ? 'rgba(255, 255, 255, 0.85)' : 'rgba(186, 214, 236, 0.42)';
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, 4, 4);
+    }
   } else if (kind === 'wood' || kind === 'deck') {
     ctx.fillStyle = kind === 'deck' ? '#9c6844' : '#c89b6c';
     ctx.fillRect(0, 0, 256, 256);
@@ -96,6 +103,22 @@ function makeProceduralTexture(kind) {
   const tex = new THREE.CanvasTexture(canvas);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeSnowflakeSprite() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(255,255,255,1)');
+  g.addColorStop(0.45, 'rgba(235,246,255,0.85)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
 }
@@ -189,6 +212,7 @@ export class Scene3D {
 
     this.textures = {
       grass: makeProceduralTexture('grass'),
+      snow: makeProceduralTexture('snow'),
       wood: makeProceduralTexture('wood'),
       deck: makeProceduralTexture('deck'),
       tile: makeProceduralTexture('tile'),
@@ -231,9 +255,10 @@ export class Scene3D {
     this.groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
     this.setupEnvironment();
+    this.setupSnowSystem();
     this.bindEvents();
     this.rebuildAll();
-    this.applyTimeOfDay(this.store.ui.timeOfDay);
+    this.applyAtmosphere(this.store.ui.timeOfDay, this.store.ui.weather);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.container);
@@ -251,7 +276,7 @@ export class Scene3D {
       } else if (changeType === 'selection') {
         this.updateSelectionHighlight();
       }
-      this.applyTimeOfDay(this.store.ui.timeOfDay);
+      this.applyAtmosphere(this.store.ui.timeOfDay, this.store.ui.weather);
       this.roofGroup.visible = !!this.store.ui.showRoof;
       this.setWalkMode(this.store.ui.viewMode === 'walk');
     });
@@ -269,13 +294,12 @@ export class Scene3D {
     );
     this.scene.add(this.skyDome);
 
-    // Grass lawn
+    // Grass / Snow ground plane
     const grassTex = this.textures.grass;
     grassTex.repeat.set(44, 44);
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(140, 140),
-      new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94, metalness: 0 })
-    );
+    this.textures.snow.repeat.set(44, 44);
+    this.groundMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.94, metalness: 0 });
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), this.groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.01;
     ground.receiveShadow = true;
@@ -314,42 +338,112 @@ export class Scene3D {
     this.scene.add(this.selectionRing);
   }
 
-  applyTimeOfDay(mode) {
-    if (this._currentTimeOfDay === mode) return;
-    this._currentTimeOfDay = mode;
+  setupSnowSystem() {
+    const count = 1800;
+    const positions = new Float32Array(count * 3);
+    const speeds = new Float32Array(count);
+    const drifts = new Float32Array(count);
 
+    for (let i = 0; i < count; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 48;
+      positions[i * 3 + 1] = Math.random() * 19;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 48;
+      speeds[i] = 1.0 + Math.random() * 1.45;
+      drifts[i] = Math.random() * Math.PI * 2;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+    const snowMat = new THREE.PointsMaterial({
+      size: 0.28,
+      map: makeSnowflakeSprite(),
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      color: 0xffffff,
+    });
+
+    this.snowParticles = new THREE.Points(geo, snowMat);
+    this.snowMeta = { count, speeds, drifts };
+    this.snowParticles.visible = false;
+    this.scene.add(this.snowParticles);
+  }
+
+  updateSnow(dt) {
+    if (!this.snowParticles || !this.snowParticles.visible) return;
+    const posAttr = this.snowParticles.geometry.attributes.position;
+    const arr = posAttr.array;
+    const { count, speeds, drifts } = this.snowMeta;
+    const t = this.elapsed;
+
+    for (let i = 0; i < count; i++) {
+      const idx = i * 3;
+      arr[idx] += Math.sin(t * 0.9 + drifts[i]) * 0.45 * dt + 0.25 * dt;
+      arr[idx + 1] -= speeds[i] * dt;
+      arr[idx + 2] += Math.cos(t * 0.75 + drifts[i]) * 0.35 * dt;
+
+      if (arr[idx + 1] < 0.05) {
+        arr[idx + 1] = 18.5 + Math.random() * 2;
+        arr[idx] = (Math.random() - 0.5) * 48;
+        arr[idx + 2] = (Math.random() - 0.5) * 48;
+      }
+      if (arr[idx] > 24) arr[idx] = -24;
+      if (arr[idx] < -24) arr[idx] = 24;
+    }
+    posAttr.needsUpdate = true;
+  }
+
+  applyAtmosphere(mode, weather = 'clear') {
+    const key = `${mode}_${weather}`;
+    if (this._currentAtmo === key) return;
+    this._currentAtmo = key;
+
+    const isSnow = weather === 'snow';
     this.skyDome.material.map = this.skyTextures[mode] || this.skyTextures.day;
     this.skyDome.material.needsUpdate = true;
 
+    if (this.snowParticles) {
+      this.snowParticles.visible = isSnow;
+      this.snowParticles.material.color.set(mode === 'sunset' ? '#ffe4c4' : mode === 'night' ? '#dbeafe' : '#ffffff');
+      this.snowParticles.material.opacity = mode === 'night' ? 0.85 : 0.92;
+    }
+    if (this.groundMat) {
+      this.groundMat.map = isSnow ? this.textures.snow : this.textures.grass;
+      this.groundMat.roughness = isSnow ? 0.78 : 0.94;
+      this.groundMat.needsUpdate = true;
+    }
+
     if (mode === 'sunset') {
-      this.scene.fog = new THREE.FogExp2('#f5b982', 0.0085);
+      this.scene.fog = new THREE.FogExp2(isSnow ? '#d8b4a6' : '#f5b982', isSnow ? 0.013 : 0.0085);
       this.sunLight.color.set('#ff9e5e');
-      this.sunLight.intensity = 1.55;
+      this.sunLight.intensity = isSnow ? 1.25 : 1.55;
       this.sunLight.position.set(-26, 9, 14);
       this.hemiLight.color.set('#fde68a');
-      this.hemiLight.groundColor.set('#5c4033');
-      this.hemiLight.intensity = 0.68;
-      this.scene.environmentIntensity = 0.42;
+      this.hemiLight.groundColor.set(isSnow ? '#94a3b8' : '#5c4033');
+      this.hemiLight.intensity = 0.72;
+      this.scene.environmentIntensity = 0.45;
       this.interiorLightsGroup.visible = true;
     } else if (mode === 'night') {
-      this.scene.fog = new THREE.FogExp2('#0f172a', 0.011);
+      this.scene.fog = new THREE.FogExp2(isSnow ? '#132038' : '#0f172a', isSnow ? 0.016 : 0.011);
       this.sunLight.color.set('#93c5fd');
-      this.sunLight.intensity = 0.38;
+      this.sunLight.intensity = isSnow ? 0.52 : 0.38;
       this.sunLight.position.set(-14, 18, -12);
-      this.hemiLight.color.set('#334155');
-      this.hemiLight.groundColor.set('#0f172a');
-      this.hemiLight.intensity = 0.30;
-      this.scene.environmentIntensity = 0.22;
+      this.hemiLight.color.set('#475569');
+      this.hemiLight.groundColor.set(isSnow ? '#334155' : '#0f172a');
+      this.hemiLight.intensity = isSnow ? 0.42 : 0.30;
+      this.scene.environmentIntensity = 0.25;
       this.interiorLightsGroup.visible = true;
     } else {
-      this.scene.fog = new THREE.FogExp2('#d7ecfa', 0.006);
-      this.sunLight.color.set('#fff9ee');
-      this.sunLight.intensity = 1.65;
+      this.scene.fog = new THREE.FogExp2(isSnow ? '#dbeafe' : '#d7ecfa', isSnow ? 0.012 : 0.006);
+      this.sunLight.color.set(isSnow ? '#f0f9ff' : '#fff9ee');
+      this.sunLight.intensity = isSnow ? 1.45 : 1.65;
       this.sunLight.position.set(18, 26, 16);
       this.hemiLight.color.set('#e0f2fe');
-      this.hemiLight.groundColor.set('#4c7c48');
-      this.hemiLight.intensity = 0.85;
-      this.scene.environmentIntensity = 0.58;
+      this.hemiLight.groundColor.set(isSnow ? '#cbd5e1' : '#4c7c48');
+      this.hemiLight.intensity = isSnow ? 0.95 : 0.85;
+      this.scene.environmentIntensity = 0.60;
       this.interiorLightsGroup.visible = false;
     }
   }
@@ -959,10 +1053,11 @@ export class Scene3D {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     this.elapsed += dt;
 
-    // Run all live 3D animations (Running TV, Spinning AC fan, Swings, Breeze, Pool!)
+    // Run all live 3D animations (Running TV, Spinning AC fan, Stove Flames, Swings, Breeze, Pool, Snow!)
     for (const fn of this.animRegistry) {
       fn(this.elapsed, dt);
     }
+    this.updateSnow(dt);
 
     if (this.walkMode) {
       this.updateWalkTour(dt);

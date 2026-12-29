@@ -491,21 +491,115 @@ export function createItemMesh(item, animRegistry = null) {
       const steelMat = mat(baseColor, 0.18, 0.82);
       const darkMat = mat(accent, 0.35, 0.45);
       const chromeMat = mat('#e2e8f0', 0.12, 0.92);
+      const grateMat = mat('#111827', 0.72, 0.55);
+      const flameMode = item.stoveFlame || 'high'; // 'high' | 'simmer' | 'off'
+
       addBox(group, w, h - 0.04, d, steelMat, 0, (h - 0.04) / 2, 0);
       addBox(group, w, 0.24, 0.08, steelMat, 0, h + 0.08, -d / 2 + 0.04);
       addBox(group, w * 0.94, 0.03, d * 0.86, darkMat, 0, h - 0.02, 0.02);
+
       const bx = w * 0.24;
       const bz = d * 0.20;
-      for (const [cx, cz] of [[-bx, -bz], [bx, -bz], [-bx, bz], [bx, bz]]) {
-        addCyl(group, 0.085, 0.095, 0.025, mat('#1f2937', 0.55, 0.55), cx, h, cz, 16);
-        addCyl(group, 0.045, 0.045, 0.032, mat('#f97316', 0.3, 0.5, { emissive: '#ea580c', emissiveIntensity: 0.35 }), cx, h + 0.005, cz, 12);
+      const burners = [[-bx, -bz], [bx, -bz], [-bx, bz], [bx, bz]];
+      const blueFlameMat = new THREE.MeshBasicMaterial({
+        color: '#38bdf8',
+        transparent: true,
+        opacity: 0.92,
+      });
+      const orangeFlameMat = new THREE.MeshBasicMaterial({
+        color: '#fb923c',
+        transparent: true,
+        opacity: 0.88,
+      });
+      const yellowTipMat = new THREE.MeshBasicMaterial({
+        color: '#fef08a',
+        transparent: true,
+        opacity: 0.92,
+      });
+
+      const flameGroups = [];
+
+      for (const [bIdx, [cx, cz]] of burners.entries()) {
+        // Burner cap & cast-iron cross grate
+        addCyl(group, 0.082, 0.095, 0.022, grateMat, cx, h, cz, 16);
+        addBox(group, 0.21, 0.014, 0.016, grateMat, cx, h + 0.016, cz, false);
+        addBox(group, 0.016, 0.014, 0.21, grateMat, cx, h + 0.016, cz, false);
+
+        if (flameMode !== 'off') {
+          const fScale = flameMode === 'simmer' ? 0.58 : 1.0;
+          const fGroup = new THREE.Group();
+          fGroup.position.set(cx, h + 0.016, cz);
+
+          // Glowing blue gas ring around the burner
+          const blueRing = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.013 * fScale, 8, 20), blueFlameMat);
+          blueRing.rotation.x = Math.PI / 2;
+          fGroup.add(blueRing);
+
+          // 8 Dancing blue & orange/yellow gas flame tongues around each burner!
+          for (let k = 0; k < 8; k++) {
+            const a = (k / 8) * Math.PI * 2;
+            const r = 0.068;
+            const fx = Math.cos(a) * r;
+            const fz = Math.sin(a) * r;
+
+            const blueJet = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.055 * fScale, 6), blueFlameMat);
+            blueJet.position.set(fx, 0.026 * fScale, fz);
+            fGroup.add(blueJet);
+
+            // Bright orange/yellow flame tip dancing above the blue gas base
+            const tip = new THREE.Mesh(
+              new THREE.ConeGeometry(0.011, 0.065 * fScale, 6),
+              k % 2 === 0 ? orangeFlameMat : yellowTipMat
+            );
+            tip.position.set(fx * 0.92, 0.055 * fScale, fz * 0.92);
+            fGroup.add(tip);
+          }
+
+          // Central warm flame core
+          const centerFlame = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.085 * fScale, 7), orangeFlameMat);
+          centerFlame.position.y = 0.045 * fScale;
+          fGroup.add(centerFlame);
+
+          group.add(fGroup);
+          flameGroups.push({ fGroup, phase: bIdx * 1.7, baseScale: fScale });
+        }
       }
+
+      // Warm flickering firelight illuminating cooktop & kitchen
+      if (flameMode !== 'off') {
+        const stoveLight = new THREE.PointLight('#fb923c', flameMode === 'simmer' ? 0.55 : 1.15, 3.6, 1.8);
+        stoveLight.position.set(0, h + 0.25, 0);
+        group.add(stoveLight);
+
+        if (animRegistry) {
+          animRegistry.push((t) => {
+            const pulse = 0.88 + Math.sin(t * 15.0) * 0.14 + Math.cos(t * 23.0) * 0.08;
+            stoveLight.intensity = (flameMode === 'simmer' ? 0.55 : 1.15) * pulse;
+            for (const fg of flameGroups) {
+              const sy = 0.82 + Math.sin(t * 16.0 + fg.phase) * 0.22 + Math.cos(t * 27.0 + fg.phase) * 0.12;
+              const sx = 0.94 + Math.sin(t * 12.0 + fg.phase) * 0.08;
+              fg.fGroup.scale.set(sx, sy, sx);
+              fg.fGroup.rotation.y = Math.sin(t * 6.0 + fg.phase) * 0.12;
+            }
+          });
+        }
+      }
+
       for (let i = -2; i <= 2; i++) {
         const knob = addCyl(group, 0.024, 0.024, 0.03, chromeMat, i * 0.13, h - 0.09, d / 2 + 0.015, 12, false);
         knob.rotation.x = Math.PI / 2;
       }
       addBox(group, w * 0.84, h * 0.56, 0.03, mat('#0f172a', 0.12, 0.55), 0, h * 0.44, d / 2 + 0.005);
-      addBox(group, w * 0.62, h * 0.32, 0.035, mat('#1e293b', 0.06, 0.65), 0, h * 0.44, d / 2 + 0.01);
+      addBox(
+        group,
+        w * 0.62,
+        h * 0.32,
+        0.035,
+        mat('#1e293b', 0.06, 0.65, flameMode !== 'off' ? { emissive: '#9a3412', emissiveIntensity: 0.35 } : {}),
+        0,
+        h * 0.44,
+        d / 2 + 0.01
+      );
       addBox(group, w * 0.72, 0.028, 0.05, chromeMat, 0, h * 0.72, d / 2 + 0.035);
       break;
     }

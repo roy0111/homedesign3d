@@ -35,6 +35,11 @@ export class AppUI {
     this.toolGroup = document.getElementById('toolGroup');
     this.floorMaterialSelect = document.getElementById('floorMaterialSelect');
     this.timeOfDaySelect = document.getElementById('timeOfDaySelect');
+    this.btnSnow = document.getElementById('btnSnow');
+    this.btnHouseSize = document.getElementById('btnHouseSize');
+    this.houseSizeModal = document.getElementById('houseSizeModal');
+    this.houseSizeModalBody = document.getElementById('houseSizeModalBody');
+    this.btnCloseHouseModal = document.getElementById('btnCloseHouseModal');
     this.presetSelect = document.getElementById('presetSelect');
     this.btnUndo = document.getElementById('btnUndo');
     this.btnRedo = document.getElementById('btnRedo');
@@ -126,6 +131,16 @@ export class AppUI {
     });
     this.timeOfDaySelect.addEventListener('change', () => {
       this.store.setUI({ timeOfDay: this.timeOfDaySelect.value });
+    });
+    this.btnSnow.addEventListener('click', () => {
+      const next = this.store.ui.weather === 'snow' ? 'clear' : 'snow';
+      this.store.setUI({ weather: next });
+      this.showToast(next === 'snow' ? '❄️ Snowfall enabled!' : '☀️ Clear skies enabled!');
+    });
+    this.btnHouseSize.addEventListener('click', () => this.openHouseSizeModal());
+    this.btnCloseHouseModal.addEventListener('click', () => this.houseSizeModal.classList.add('hidden'));
+    this.houseSizeModal.addEventListener('click', (e) => {
+      if (e.target === this.houseSizeModal) this.houseSizeModal.classList.add('hidden');
     });
     this.btnRoof.addEventListener('click', () => {
       this.store.setUI({ showRoof: !this.store.ui.showRoof });
@@ -352,6 +367,7 @@ export class AppUI {
     this.btnSnap.classList.toggle('active', ui.snapToGrid);
     this.btnUnits.textContent = ui.units;
     this.btnRoof.classList.toggle('active', ui.showRoof);
+    this.btnSnow.classList.toggle('active', ui.weather === 'snow');
     this.timeOfDaySelect.value = ui.timeOfDay;
 
     for (const card of this.catalogGrid.querySelectorAll('.catalog-card')) {
@@ -388,16 +404,20 @@ export class AppUI {
       const indoorPlants = this.store.plan.items.filter((i) => CATALOG_MAP[i.type]?.category === 'indoor_plants').length;
       const outdoorPlants = this.store.plan.items.filter((i) => CATALOG_MAP[i.type]?.category === 'outdoor_plants').length;
       const roofCol = this.store.plan.roofColor || '#334155';
+      const m = this.store.getHouseMetrics();
 
       this.inspectorBody.innerHTML = `
         <div class="prop-card">
           <div class="prop-title">🏡 ${this.store.plan.name || 'My Home Design'}</div>
           <div class="stat-grid">
-            <div class="stat-box"><div class="stat-val">${this.store.plan.walls.length}</div><div class="stat-lbl">Walls</div></div>
-            <div class="stat-box"><div class="stat-val">${this.store.plan.openings.length}</div><div class="stat-lbl">Doors & Garage</div></div>
-            <div class="stat-box"><div class="stat-val">${this.store.plan.items.length}</div><div class="stat-lbl">Total Items</div></div>
+            <div class="stat-box"><div class="stat-val">${this.store.formatLength(m.lengthM)}</div><div class="stat-lbl">House Length</div></div>
+            <div class="stat-box"><div class="stat-val">${this.store.formatLength(m.widthM)}</div><div class="stat-lbl">House Width</div></div>
+            <div class="stat-box"><div class="stat-val">${this.store.formatArea(m.indoorAreaM2)}</div><div class="stat-lbl">Accommodation Area</div></div>
+            <div class="stat-box"><div class="stat-val">${m.beds} Bd • ${m.baths} Ba</div><div class="stat-lbl">Sleeps ~${m.sleepCapacity}</div></div>
+            <div class="stat-box"><div class="stat-val">${this.store.formatArea(m.totalBuiltM2)}</div><div class="stat-lbl">Total Built (+Garage)</div></div>
             <div class="stat-box"><div class="stat-val">${indoorPlants + outdoorPlants}</div><div class="stat-lbl">Plants & Trees</div></div>
           </div>
+          <button class="btn-secondary" id="btnOpenSizeFromPanel">📐 Customize House Size & Rooms</button>
           <button class="btn-primary" id="btnStartWalkFromPanel">🚶 Start 3D Walk-in Tour</button>
         </div>
 
@@ -429,6 +449,9 @@ export class AppUI {
         </div>
       `;
 
+      document.getElementById('btnOpenSizeFromPanel')?.addEventListener('click', () => {
+        this.openHouseSizeModal();
+      });
       document.getElementById('btnStartWalkFromPanel')?.addEventListener('click', () => {
         this.store.setUI({ viewMode: 'walk', autoTour: false });
       });
@@ -472,6 +495,18 @@ export class AppUI {
             ${isOpen ? '🚪 Close Wardrobe Doors' : '👔 Open Wardrobe (Show Clothes)'}
           </button>
         `;
+      } else if (obj.type === 'stove') {
+        const fl = obj.stoveFlame || 'high';
+        extraControls = `
+          <div class="prop-row">
+            <label class="prop-label">🔥 Gas Burner Flames</label>
+            <select id="inpStoveFlame" class="prop-select">
+              <option value="high" ${fl === 'high' ? 'selected' : ''}>🔥 High Flame (Active)</option>
+              <option value="simmer" ${fl === 'simmer' ? 'selected' : ''}>🕯️ Low Simmer Flame</option>
+              <option value="off" ${fl === 'off' ? 'selected' : ''}>⏻ Burners Off</option>
+            </select>
+          </div>
+        `;
       }
 
       this.inspectorBody.innerHTML = `
@@ -514,6 +549,10 @@ export class AppUI {
 
       document.getElementById('btnToggleWardrobe')?.addEventListener('click', () => {
         this.store.updateObject('item', obj.id, { wardrobeOpen: obj.wardrobeOpen === false }, true);
+      });
+
+      document.getElementById('inpStoveFlame')?.addEventListener('change', (e) => {
+        this.store.updateObject('item', obj.id, { stoveFlame: e.target.value }, true);
       });
 
       const inpRot = document.getElementById('inpRot');
@@ -693,5 +732,82 @@ export class AppUI {
       document.getElementById('btnDup').addEventListener('click', () => this.store.duplicateSelected());
       document.getElementById('btnDel').addEventListener('click', () => this.store.deleteSelected());
     }
+  }
+
+  openHouseSizeModal() {
+    const m = this.store.getHouseMetrics();
+    const isFt = this.store.ui.units === 'ft';
+    const factor = isFt ? 3.28084 : 1;
+    const unitLbl = isFt ? 'ft' : 'm';
+    const defLen = Math.round((m.lengthM > 4 ? Math.min(20, m.lengthM * 0.65) : 13) * factor);
+    const defWid = Math.round((m.widthM > 4 ? Math.min(15, m.widthM) : 9) * factor);
+
+    this.houseSizeModalBody.innerHTML = `
+      <div class="stat-grid" style="grid-template-columns: repeat(3, 1fr);">
+        <div class="stat-box"><div class="stat-val">${this.store.formatLength(m.lengthM)}</div><div class="stat-lbl">Current Length</div></div>
+        <div class="stat-box"><div class="stat-val">${this.store.formatLength(m.widthM)}</div><div class="stat-lbl">Current Width</div></div>
+        <div class="stat-box"><div class="stat-val">${this.store.formatArea(m.indoorAreaM2)}</div><div class="stat-lbl">Accommodation Space</div></div>
+        <div class="stat-box"><div class="stat-val">${this.store.formatArea(m.garageAreaM2)}</div><div class="stat-lbl">Garage Area</div></div>
+        <div class="stat-box"><div class="stat-val">${this.store.formatArea(m.outdoorAreaM2)}</div><div class="stat-lbl">Decks & Patio</div></div>
+        <div class="stat-box"><div class="stat-val">${m.beds} Bd • Sleeps ${m.sleepCapacity}</div><div class="stat-lbl">${m.baths} Bathroom(s)</div></div>
+      </div>
+
+      <div class="prop-card">
+        <div class="prop-title">🏗️ Build Custom Size Floor Plan</div>
+        <div style="font-size:11.5px;color:var(--text-muted);">
+          Choose your main house length & width below to generate a furnished custom floor plan instantly.
+        </div>
+        <div class="prop-btn-row">
+          <div class="prop-row">
+            <label class="prop-label"><span>Main House Length (${unitLbl})</span></label>
+            <input type="number" id="genLength" class="prop-input" min="${isFt ? 22 : 7}" max="${isFt ? 80 : 24}" step="1" value="${defLen}" />
+          </div>
+          <div class="prop-row">
+            <label class="prop-label"><span>Main House Width (${unitLbl})</span></label>
+            <input type="number" id="genWidth" class="prop-input" min="${isFt ? 18 : 6}" max="${isFt ? 60 : 18}" step="1" value="${defWid}" />
+          </div>
+        </div>
+        <div class="check-row">
+          <label><input type="checkbox" id="genGarage" checked /> 🚗 Attached Garage</label>
+          <label><input type="checkbox" id="genGym" checked /> 🏋️ Home Gym</label>
+          <label><input type="checkbox" id="genKids" checked /> 🧸 Kids Place</label>
+        </div>
+        <button class="btn-primary" id="btnGenerateHouse">✨ Generate Floor Plan with These Dimensions</button>
+      </div>
+
+      <div class="prop-card">
+        <div class="prop-title">📋 Room-by-Room Accommodation Breakdown</div>
+        <table class="room-table">
+          <thead>
+            <tr><th>Room / Zone</th><th>Dimensions</th><th>Area</th></tr>
+          </thead>
+          <tbody>
+            ${m.rooms
+              .map(
+                (r) =>
+                  `<tr><td>${r.label}</td><td>${this.store.formatLength(r.w)} × ${this.store.formatLength(r.d)}</td><td>${this.store.formatArea(r.area)}</td></tr>`
+              )
+              .join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+
+    document.getElementById('btnGenerateHouse').addEventListener('click', () => {
+      const rawL = Number(document.getElementById('genLength').value) || defLen;
+      const rawW = Number(document.getElementById('genWidth').value) || defWid;
+      const lengthM = isFt ? rawL / 3.28084 : rawL;
+      const widthM = isFt ? rawW / 3.28084 : rawW;
+      const includeGarage = document.getElementById('genGarage').checked;
+      const includeGym = document.getElementById('genGym').checked;
+      const includeKids = document.getElementById('genKids').checked;
+
+      this.store.generateCustomHouse({ lengthM, widthM, includeGarage, includeGym, includeKids });
+      this.canvas2D.resetView();
+      this.houseSizeModal.classList.add('hidden');
+      this.showToast(`Generated custom ${this.store.formatLength(lengthM)} × ${this.store.formatLength(widthM)} home!`);
+    });
+
+    this.houseSizeModal.classList.remove('hidden');
   }
 }

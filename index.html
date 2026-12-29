@@ -45,6 +45,8 @@
             <option value="sunset">🌅 Sunset</option>
             <option value="night">🌙 Night</option>
           </select>
+          <button class="icon-btn active" id="btnSnow" title="Toggle 3D Snowfall Effect">❄️ Snow</button>
+          <button class="icon-btn" id="btnHouseSize" title="House Length, Width & Accommodation Planner">📐 House Size</button>
           <button class="icon-btn" id="btnRoof" title="Toggle Roof Slab">🏠 Roof</button>
           <select id="presetSelect" class="compact-select" title="Load Home Preset">
             <option value="modern">Preset: Modern Home</option>
@@ -148,6 +150,17 @@
           <div class="inspector-body" id="inspectorBody"></div>
         </aside>
       </main>
+
+      <!-- House Size & Accommodation Planner Modal -->
+      <div class="modal-backdrop hidden" id="houseSizeModal">
+        <div class="modal-card">
+          <div class="modal-header">
+            <span>📐 House Size & Accommodation Planner</span>
+            <button class="mini-btn" id="btnCloseHouseModal" title="Close">✕</button>
+          </div>
+          <div class="modal-body" id="houseSizeModalBody"></div>
+        </div>
+      </div>
 
       <!-- Toast Notifications -->
       <div class="toast-container" id="toastContainer"></div>
