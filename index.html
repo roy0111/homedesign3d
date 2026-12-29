@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HomeCraft 3D — Home Design, 2D Plan & 3D Walk-in Tour</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <!-- Top Studio Header -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-logo">⌂</div>
+          <div>
+            <div class="brand-title">HomeCraft 3D</div>
+            <div class="brand-sub">2D Plan • Drag & Drop • 3D Walk-in Tour</div>
+          </div>
+        </div>
+
+        <!-- View Mode Switcher -->
+        <div class="seg-group" id="viewModeGroup" role="group" aria-label="View Mode">
+          <button class="seg-btn" data-view="2d" title="2D Architectural Floor Plan">2D Plan</button>
+          <button class="seg-btn active" data-view="split" title="Live Split 2D + 3D View">Split 2D+3D</button>
+          <button class="seg-btn" data-view="3d" title="Interactive 3D Orbit View">3D Orbit</button>
+          <button class="seg-btn seg-walk" data-view="walk" title="First-Person 3D Walk-in Tour">🚶 3D Walk-in Tour</button>
+        </div>
+
+        <!-- Drawing Tools -->
+        <div class="tool-group" id="toolGroup">
+          <button class="icon-btn active" data-tool="select" title="Select, Move & Drag (V)">↖ Select</button>
+          <button class="icon-btn" data-tool="wall" title="Draw Walls (W)">🧱 Wall</button>
+          <button class="icon-btn" data-tool="floor" title="Draw Floor / Patio Zone (F)">▦ Floor</button>
+          <select id="floorMaterialSelect" class="compact-select hidden" title="Floor Material"></select>
+        </div>
+
+        <!-- Utility & Scene Controls -->
+        <div class="action-group">
+          <button class="icon-btn" id="btnUndo" title="Undo (Ctrl/Cmd+Z)">↶</button>
+          <button class="icon-btn" id="btnRedo" title="Redo (Ctrl/Cmd+Shift+Z)">↷</button>
+          <button class="icon-btn active" id="btnSnap" title="Snap to Grid">⊞ Snap</button>
+          <button class="icon-btn" id="btnUnits" title="Toggle Feet / Meters">ft</button>
+          <select id="timeOfDaySelect" class="compact-select" title="Lighting Time of Day">
+            <option value="day">☀️ Day</option>
+            <option value="sunset">🌅 Sunset</option>
+            <option value="night">🌙 Night</option>
+          </select>
+          <button class="icon-btn" id="btnRoof" title="Toggle Roof Slab">🏠 Roof</button>
+          <select id="presetSelect" class="compact-select" title="Load Home Preset">
+            <option value="modern">Preset: Modern Home</option>
+            <option value="studio">Preset: Cozy Studio</option>
+            <option value="empty">Preset: Empty Lot</option>
+          </select>
+          <button class="icon-btn" id="btnExportPNG" title="Export 2D Floor Plan Image">📷 PNG</button>
+          <button class="icon-btn" id="btnSaveJSON" title="Download Plan JSON">💾 Save</button>
+          <button class="icon-btn" id="btnLoadJSON" title="Import Plan JSON">📂 Load</button>
+          <input type="file" id="fileImportInput" accept=".json" class="hidden" />
+        </div>
+      </header>
+
+      <!-- Main Studio Workspace -->
+      <main class="workspace">
+        <!-- Left Sidebar: Drag & Drop Catalog -->
+        <aside class="sidebar-left" id="catalogSidebar">
+          <div class="panel-header">
+            <span>Design Catalog</span>
+            <span class="hint-badge">Drag & Drop</span>
+          </div>
+          <div class="search-wrap">
+            <input
+              type="search"
+              id="catalogSearch"
+              placeholder="Search gym, car, cycle, AC, kids, stove, plant..."
+              autocomplete="off"
+            />
+          </div>
+          <div class="category-pills" id="categoryPills"></div>
+          <div class="catalog-grid" id="catalogGrid"></div>
+          <div class="sidebar-footer">
+            Tip: Drag any item onto the 2D plan or 3D scene, or click to stamp. Press <b>R</b> to rotate.
+          </div>
+        </aside>
+
+        <!-- Center Viewports (2D + 3D) -->
+        <section class="viewport-area view-split" id="viewportArea">
+          <!-- 2D Floor Plan Pane -->
+          <div class="pane pane-2d" id="pane2D">
+            <div class="pane-tag">2D Floor Plan</div>
+            <div class="canvas-host" id="host2D"></div>
+            <div class="floating-controls-2d">
+              <button class="mini-btn" id="btnZoomIn" title="Zoom In">+</button>
+              <button class="mini-btn" id="btnZoomOut" title="Zoom Out">−</button>
+              <button class="mini-btn" id="btnReset2D" title="Fit Plan">⌖</button>
+            </div>
+            <div class="tool-banner hidden" id="toolBanner"></div>
+          </div>
+
+          <!-- 3D Viewport Pane -->
+          <div class="pane pane-3d" id="pane3D">
+            <div class="pane-tag" id="pane3DTag">3D Orbit View • Click any object to color</div>
+            <div class="orbit-presets" id="orbitPresets">
+              <button class="orbit-pill" data-cam="default">Home</button>
+              <button class="orbit-pill" data-cam="front">Front</button>
+              <button class="orbit-pill" data-cam="garage">Garage</button>
+              <button class="orbit-pill" data-cam="gym">Home Gym</button>
+              <button class="orbit-pill" data-cam="backyard">Backyard</button>
+              <button class="orbit-pill" data-cam="top">Top</button>
+            </div>
+            <div class="canvas-host" id="host3D"></div>
+
+            <!-- Walk-in Tour Overlay HUD -->
+            <div class="walk-hud hidden" id="walkHud">
+              <div class="walk-hud-top">
+                <div class="walk-badge">🚶 3D Walk-in Tour Active</div>
+                <div class="walk-room-jumps" id="walkRoomJumps">
+                  <button class="jump-btn" data-x="0.4" data-z="6.2" data-yaw="0">Entry</button>
+                  <button class="jump-btn" data-x="-3.6" data-z="-1.4" data-yaw="-1.35">Living & Live TV</button>
+                  <button class="jump-btn" data-x="0.8" data-z="-0.6" data-yaw="-0.55">Kitchen & Stove</button>
+                  <button class="jump-btn" data-x="4.1" data-z="-1.5" data-yaw="-0.9">Laundry</button>
+                  <button class="jump-btn" data-x="8.4" data-z="5.8" data-yaw="0.15">Garage & Car</button>
+                  <button class="jump-btn" data-x="8.1" data-z="-3.4" data-yaw="-0.3">Home Gym</button>
+                  <button class="jump-btn" data-x="-8.9" data-z="-1.2" data-yaw="2.7">Kids Place</button>
+                  <button class="jump-btn" data-x="-3.2" data-z="2.6" data-yaw="0">Bedroom & Wardrobe</button>
+                  <button class="jump-btn" data-x="-3.6" data-z="-6.5" data-yaw="-0.85">Backyard & Trees</button>
+                </div>
+              </div>
+              <div class="walk-hud-bottom">
+                <div class="walk-keys">
+                  <span><b>W A S D</b> / Arrows to Walk</span>
+                  <span><b>Drag</b> to Look (Double-click for Mouse Lock)</span>
+                  <span><b>Shift</b> to Sprint</span>
+                </div>
+                <div class="walk-actions">
+                  <button class="walk-btn" id="btnAutoTour">▶ Auto Guided Tour</button>
+                  <button class="walk-btn walk-btn-exit" id="btnExitWalk">Exit Tour</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right Sidebar: Inspector -->
+        <aside class="sidebar-right" id="inspectorSidebar">
+          <div class="panel-header">
+            <span>Inspector</span>
+            <span class="hint-badge" id="inspectorKindBadge">Summary</span>
+          </div>
+          <div class="inspector-body" id="inspectorBody"></div>
+        </aside>
+      </main>
+
+      <!-- Toast Notifications -->
+      <div class="toast-container" id="toastContainer"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+
