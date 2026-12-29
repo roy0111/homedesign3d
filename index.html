@@ -48,14 +48,18 @@
           <button class="icon-btn active" id="btnSnow" title="Toggle 3D Snowfall Effect">❄️ Snow</button>
           <button class="icon-btn" id="btnHouseSize" title="House Length, Width & Accommodation Planner">📐 House Size</button>
           <button class="icon-btn" id="btnRoof" title="Toggle Roof Slab">🏠 Roof</button>
-          <select id="presetSelect" class="compact-select" title="Load Home Preset">
-            <option value="modern">Preset: Modern Home</option>
-            <option value="studio">Preset: Cozy Studio</option>
-            <option value="empty">Preset: Empty Lot</option>
+          <select id="presetSelect" class="compact-select" title="Load Floor Plan Template">
+            <option value="modern">Template: Modern Home + Garage</option>
+            <option value="basic3">Template: Basic 3-Room</option>
+            <option value="basic4">Template: Basic 4-Room</option>
+            <option value="basic5">Template: Basic 5-Room</option>
+            <option value="studio">Template: Cozy Studio</option>
+            <option value="empty">Template: Empty Lot</option>
           </select>
+          <button class="icon-btn" id="btnMyDesigns" title="Save Locally & Load Saved Designs to Redesign">💾 Save / Load Local</button>
           <button class="icon-btn" id="btnExportPNG" title="Export 2D Floor Plan Image">📷 PNG</button>
-          <button class="icon-btn" id="btnSaveJSON" title="Download Plan JSON">💾 Save</button>
-          <button class="icon-btn" id="btnLoadJSON" title="Import Plan JSON">📂 Load</button>
+          <button class="icon-btn" id="btnSaveJSON" title="Download Plan JSON">⬇ JSON</button>
+          <button class="icon-btn" id="btnLoadJSON" title="Import Plan JSON">⬆ Import</button>
           <input type="file" id="fileImportInput" accept=".json" class="hidden" />
         </div>
       </header>
@@ -159,6 +163,17 @@
             <button class="mini-btn" id="btnCloseHouseModal" title="Close">✕</button>
           </div>
           <div class="modal-body" id="houseSizeModalBody"></div>
+        </div>
+      </div>
+
+      <!-- Local Saved Designs & Basic Templates Modal -->
+      <div class="modal-backdrop hidden" id="designsModal">
+        <div class="modal-card">
+          <div class="modal-header">
+            <span>💾 Local Saved Designs & Templates</span>
+            <button class="mini-btn" id="btnCloseDesignsModal" title="Close">✕</button>
+          </div>
+          <div class="modal-body" id="designsModalBody"></div>
         </div>
       </div>
 

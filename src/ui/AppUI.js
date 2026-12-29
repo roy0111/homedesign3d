@@ -40,6 +40,10 @@ export class AppUI {
     this.houseSizeModal = document.getElementById('houseSizeModal');
     this.houseSizeModalBody = document.getElementById('houseSizeModalBody');
     this.btnCloseHouseModal = document.getElementById('btnCloseHouseModal');
+    this.btnMyDesigns = document.getElementById('btnMyDesigns');
+    this.designsModal = document.getElementById('designsModal');
+    this.designsModalBody = document.getElementById('designsModalBody');
+    this.btnCloseDesignsModal = document.getElementById('btnCloseDesignsModal');
     this.presetSelect = document.getElementById('presetSelect');
     this.btnUndo = document.getElementById('btnUndo');
     this.btnRedo = document.getElementById('btnRedo');
@@ -141,6 +145,11 @@ export class AppUI {
     this.btnCloseHouseModal.addEventListener('click', () => this.houseSizeModal.classList.add('hidden'));
     this.houseSizeModal.addEventListener('click', (e) => {
       if (e.target === this.houseSizeModal) this.houseSizeModal.classList.add('hidden');
+    });
+    this.btnMyDesigns.addEventListener('click', () => this.openDesignsModal());
+    this.btnCloseDesignsModal.addEventListener('click', () => this.designsModal.classList.add('hidden'));
+    this.designsModal.addEventListener('click', (e) => {
+      if (e.target === this.designsModal) this.designsModal.classList.add('hidden');
     });
     this.btnRoof.addEventListener('click', () => {
       this.store.setUI({ showRoof: !this.store.ui.showRoof });
@@ -418,6 +427,7 @@ export class AppUI {
             <div class="stat-box"><div class="stat-val">${indoorPlants + outdoorPlants}</div><div class="stat-lbl">Plants & Trees</div></div>
           </div>
           <button class="btn-secondary" id="btnOpenSizeFromPanel">📐 Customize House Size & Rooms</button>
+          <button class="btn-secondary" id="btnOpenDesignsFromPanel">💾 Save Local / Load Templates</button>
           <button class="btn-primary" id="btnStartWalkFromPanel">🚶 Start 3D Walk-in Tour</button>
         </div>
 
@@ -451,6 +461,9 @@ export class AppUI {
 
       document.getElementById('btnOpenSizeFromPanel')?.addEventListener('click', () => {
         this.openHouseSizeModal();
+      });
+      document.getElementById('btnOpenDesignsFromPanel')?.addEventListener('click', () => {
+        this.openDesignsModal();
       });
       document.getElementById('btnStartWalkFromPanel')?.addEventListener('click', () => {
         this.store.setUI({ viewMode: 'walk', autoTour: false });
@@ -894,5 +907,141 @@ export class AppUI {
     });
 
     this.houseSizeModal.classList.remove('hidden');
+  }
+
+  openDesignsModal() {
+    const savedList = this.store.getSavedDesigns();
+    const activeEntry = savedList.find((d) => d.id === this.store.activeSavedId) || null;
+    const defaultName = this.store.plan.name || 'My Home Design';
+
+    const templates = [
+      { id: 'basic3', icon: '🏠', title: 'Basic 3-Room', sub: 'Living/Kitchen + 1 Bed + 1 Bath' },
+      { id: 'basic4', icon: '🏡', title: 'Basic 4-Room', sub: 'Living + Kitchen + 1 Bed + Bath' },
+      { id: 'basic5', icon: '🏘️', title: 'Basic 5-Room', sub: 'Living + Kitchen + 2 Beds + Bath' },
+      { id: 'modern', icon: '✨', title: 'Modern + Garage', sub: 'Full Home, Garage, Gym & Kids' },
+      { id: 'studio', icon: '🛋️', title: 'Cozy Studio', sub: 'Compact Open Studio + Deck' },
+      { id: 'empty', icon: '🌿', title: 'Empty Lot', sub: 'Start from Scratch' },
+    ];
+
+    const fmtDate = (iso) => {
+      try {
+        return new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch {
+        return '';
+      }
+    };
+
+    this.designsModalBody.innerHTML = `
+      <div class="prop-card">
+        <div class="prop-title">💾 Save Current Design Locally</div>
+        <div style="font-size:11.5px;color:var(--text-muted);">
+          Saves directly in your browser's local storage so you can reload and redesign anytime.
+        </div>
+        <div class="prop-row">
+          <label class="prop-label">Design Name</label>
+          <input type="text" id="inpSaveDesignName" class="prop-input" value="${defaultName.replace(/"/g, '&quot;')}" placeholder="e.g., My 4-Room Dream Home" />
+        </div>
+        <div class="prop-btn-row">
+          ${
+            activeEntry
+              ? `<button class="btn-primary" id="btnOverwriteLocal">💾 Update "${activeEntry.name.slice(0, 16)}"</button>
+                 <button class="btn-secondary" id="btnSaveNewLocal">➕ Save as New Copy</button>`
+              : `<button class="btn-primary" id="btnSaveNewLocal" style="grid-column:1/-1;">💾 Save Design Locally</button>`
+          }
+        </div>
+      </div>
+
+      <div class="prop-card">
+        <div class="prop-title">📂 My Locally Saved Designs (${savedList.length})</div>
+        ${
+          savedList.length === 0
+            ? `<div style="font-size:12px;color:var(--text-muted);padding:8px 0;">No locally saved designs yet. Give your current plan a name above and click Save!</div>`
+            : `<div class="saved-list">
+                ${savedList
+                  .map(
+                    (d) => `
+                  <div class="saved-item ${d.id === this.store.activeSavedId ? 'active' : ''}">
+                    <div class="saved-meta">
+                      <div class="saved-name">${d.name}</div>
+                      <div class="saved-sub">
+                        ${this.store.formatLength(d.summary?.lengthM || 0)} × ${this.store.formatLength(d.summary?.widthM || 0)}
+                        • ${this.store.formatArea(d.summary?.indoorAreaM2 || 0)}
+                        • ${d.summary?.itemsCount || 0} items • ${fmtDate(d.savedAt)}
+                      </div>
+                    </div>
+                    <div class="saved-actions">
+                      <button class="btn-primary" data-load-design="${d.id}">✏️ Redesign</button>
+                      <button class="btn-danger" data-del-design="${d.id}" title="Delete Saved Design">🗑</button>
+                    </div>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>`
+        }
+      </div>
+
+      <div class="prop-card">
+        <div class="prop-title">📐 Quick Basic Floor Plan Templates (Click to Modify)</div>
+        <div class="template-grid">
+          ${templates
+            .map(
+              (t) => `
+            <button class="template-tile" data-pick-template="${t.id}">
+              <div class="template-tile-title">${t.icon} ${t.title}</div>
+              <div class="template-tile-sub">${t.sub}</div>
+            </button>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+
+    const nameInput = document.getElementById('inpSaveDesignName');
+
+    document.getElementById('btnOverwriteLocal')?.addEventListener('click', () => {
+      const saved = this.store.saveDesignLocally(nameInput.value, activeEntry.id);
+      this.showToast(`Updated "${saved.name}" locally!`);
+      this.openDesignsModal();
+    });
+
+    document.getElementById('btnSaveNewLocal')?.addEventListener('click', () => {
+      const saved = this.store.saveDesignLocally(nameInput.value, null);
+      this.showToast(`Saved "${saved.name}" locally!`);
+      this.openDesignsModal();
+    });
+
+    for (const btn of this.designsModalBody.querySelectorAll('[data-load-design]')) {
+      btn.addEventListener('click', () => {
+        const loaded = this.store.loadSavedDesign(btn.dataset.loadDesign);
+        if (loaded) {
+          this.canvas2D.resetView();
+          this.designsModal.classList.add('hidden');
+          this.showToast(`Loaded "${loaded.name}" — ready to redesign!`);
+        }
+      });
+    }
+
+    for (const btn of this.designsModalBody.querySelectorAll('[data-del-design]')) {
+      btn.addEventListener('click', () => {
+        this.store.deleteSavedDesign(btn.dataset.delDesign);
+        this.showToast('Deleted local saved design');
+        this.openDesignsModal();
+      });
+    }
+
+    for (const btn of this.designsModalBody.querySelectorAll('[data-pick-template]')) {
+      btn.addEventListener('click', () => {
+        const id = btn.dataset.pickTemplate;
+        this.store.loadPreset(id);
+        this.presetSelect.value = id;
+        this.canvas2D.resetView();
+        this.designsModal.classList.add('hidden');
+        this.showToast(`Loaded "${this.store.plan.name}" — ready to modify!`);
+      });
+    }
+
+    this.designsModal.classList.remove('hidden');
   }
 }

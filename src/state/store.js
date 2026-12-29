@@ -2,6 +2,7 @@ import { CATALOG_MAP } from '../data/catalog.js';
 import { getPreset } from '../data/presets.js';
 
 const STORAGE_KEY = 'homecraft3d_plan_v3';
+const SAVED_DESIGNS_KEY = 'homecraft3d_saved_designs_v1';
 
 let idCounter = 1;
 export function uid(prefix = 'id') {
@@ -34,7 +35,83 @@ export class Store {
     };
 
     this.plan = this.loadFromStorage() || getPreset('modern');
+    this.activeSavedId = null;
     this.pushHistory(true);
+  }
+
+  getSavedDesigns() {
+    try {
+      const raw = localStorage.getItem(SAVED_DESIGNS_KEY);
+      if (!raw) return [];
+      const arr = JSON.parse(raw);
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  _writeSavedDesigns(list) {
+    try {
+      localStorage.setItem(SAVED_DESIGNS_KEY, JSON.stringify(list));
+    } catch {
+      // Ignore quota errors
+    }
+  }
+
+  saveDesignLocally(name, overwriteId = null) {
+    const cleanName = (name || this.plan.name || 'My Home Design').trim();
+    this.plan.name = cleanName;
+    const m = this.getHouseMetrics();
+    const list = this.getSavedDesigns();
+    const now = new Date().toISOString();
+
+    const entry = {
+      id: overwriteId || uid('design'),
+      name: cleanName,
+      savedAt: now,
+      summary: {
+        lengthM: m.lengthM,
+        widthM: m.widthM,
+        indoorAreaM2: m.indoorAreaM2,
+        roomsCount: m.rooms.length,
+        itemsCount: this.plan.items.length,
+        wallsCount: this.plan.walls.length,
+      },
+      plan: deepClone(this.plan),
+    };
+
+    const idx = list.findIndex((d) => d.id === entry.id);
+    if (idx >= 0) {
+      list.splice(idx, 1);
+    }
+    list.unshift(entry);
+    this._writeSavedDesigns(list);
+    this.activeSavedId = entry.id;
+    this.saveToStorage();
+    this.notify('ui');
+    return entry;
+  }
+
+  loadSavedDesign(savedId) {
+    const list = this.getSavedDesigns();
+    const found = list.find((d) => d.id === savedId);
+    if (!found || !found.plan) return null;
+    this.plan = deepClone(found.plan);
+    this.plan.name = found.name || this.plan.name;
+    this.activeSavedId = found.id;
+    this.ui.selection = null;
+    this.pushHistory();
+    this.notify('all');
+    return found;
+  }
+
+  deleteSavedDesign(savedId) {
+    const list = this.getSavedDesigns().filter((d) => d.id !== savedId);
+    this._writeSavedDesigns(list);
+    if (this.activeSavedId === savedId) {
+      this.activeSavedId = null;
+    }
+    this.notify('ui');
   }
 
   subscribe(fn) {
@@ -133,6 +210,7 @@ export class Store {
 
   loadPreset(presetName) {
     this.plan = getPreset(presetName);
+    this.activeSavedId = null;
     this.ui.selection = null;
     this.pushHistory();
     this.notify('all');

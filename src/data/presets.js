@@ -3,7 +3,188 @@
 export function getPreset(name) {
   if (name === 'empty') return emptyLotPreset();
   if (name === 'studio') return studioPreset();
+  if (name === 'basic3') return basic3RoomPreset();
+  if (name === 'basic4') return basic4RoomPreset();
+  if (name === 'basic5') return basic5RoomPreset();
   return modernHomePreset();
+}
+
+function basic3RoomPreset() {
+  // Basic 3-Room Template (10m x 7.5m):
+  // Room 1: Open Living & Kitchen (left/north)
+  // Room 2: Bedroom (bottom-left)
+  // Room 3: Bathroom (bottom-right)
+  const walls = [
+    { id: 'b3_n', x1: -5.0, z1: -3.75, x2: 5.0, z2: -3.75, height: 2.9, thickness: 0.18, color: '#f4f1ea' },
+    { id: 'b3_e', x1: 5.0, z1: -3.75, x2: 5.0, z2: 3.75, height: 2.9, thickness: 0.18, color: '#f4f1ea' },
+    { id: 'b3_s', x1: 5.0, z1: 3.75, x2: -5.0, z2: 3.75, height: 2.9, thickness: 0.18, color: '#f4f1ea' },
+    { id: 'b3_w', x1: -5.0, z1: 3.75, x2: -5.0, z2: -3.75, height: 2.9, thickness: 0.18, color: '#f4f1ea' },
+    // Horizontal divider (z = 0.25) separating Living/Kitchen from Bedroom & Bath
+    { id: 'b3_mid1', x1: -5.0, z1: 0.25, x2: -0.6, z2: 0.25, height: 2.9, thickness: 0.14, color: '#f7f5f0' },
+    { id: 'b3_mid2', x1: 1.6, z1: 0.25, x2: 5.0, z2: 0.25, height: 2.9, thickness: 0.14, color: '#f7f5f0' },
+    // Bedroom east wall & Bathroom west wall framing Entry Hall
+    { id: 'b3_be', x1: -0.6, z1: 0.25, x2: -0.6, z2: 3.75, height: 2.9, thickness: 0.14, color: '#f7f5f0' },
+    { id: 'b3_bw', x1: 1.6, z1: 0.25, x2: 1.6, z2: 3.75, height: 2.9, thickness: 0.14, color: '#f7f5f0' },
+  ];
+  const openings = [
+    { id: 'b3_o1', wallId: 'b3_s', type: 'door_single', t: 0.45, width: 1.0, height: 2.15, sillHeight: 0, color: '#7c4d2b' },
+    { id: 'b3_o2', wallId: 'b3_n', type: 'window_wide', t: 0.30, width: 2.2, height: 1.4, sillHeight: 0.85, color: '#334155' },
+    { id: 'b3_o3', wallId: 'b3_n', type: 'window_std', t: 0.78, width: 1.4, height: 1.25, sillHeight: 0.95, color: '#334155' },
+    { id: 'b3_o4', wallId: 'b3_s', type: 'window_std', t: 0.78, width: 1.4, height: 1.3, sillHeight: 0.88, color: '#334155' },
+    { id: 'b3_o5', wallId: 'b3_be', type: 'door_single', t: 0.28, width: 0.90, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+    { id: 'b3_o6', wallId: 'b3_bw', type: 'door_single', t: 0.28, width: 0.86, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+  ];
+  const floors = [
+    { id: 'b3_f1', x: -5.0, z: -3.75, w: 10.0, d: 7.5, material: 'wood', label: 'Living & Kitchen' },
+    { id: 'b3_f2', x: -5.0, z: 0.25, w: 4.4, d: 3.5, material: 'carpet', label: 'Bedroom 1' },
+    { id: 'b3_f3', x: 1.6, z: 0.25, w: 3.4, d: 3.5, material: 'tile', label: 'Bathroom' },
+  ];
+  const items = [
+    { id: 'b3_i1', type: 'sofa', x: -3.2, z: -1.8, rotation: Math.PI / 2, scale: 1 },
+    { id: 'b3_i2', type: 'tv_console', x: -0.6, z: -1.8, rotation: -Math.PI / 2, scale: 0.9, tvChannel: 'ocean' },
+    { id: 'b3_i3', type: 'stove', x: 4.4, z: -1.9, rotation: -Math.PI / 2, scale: 1, stoveFlame: 'high' },
+    { id: 'b3_i4', type: 'kitchen_sink', x: 3.2, z: -3.3, rotation: 0, scale: 1 },
+    { id: 'b3_i5', type: 'fridge', x: 1.9, z: -3.25, rotation: 0, scale: 1 },
+    { id: 'b3_i6', type: 'queen_bed', x: -3.7, z: 2.0, rotation: Math.PI / 2, scale: 1 },
+    { id: 'b3_i7', type: 'wardrobe', x: -1.6, z: 0.72, rotation: 0, scale: 0.95, wardrobeOpen: true },
+    { id: 'b3_i8', type: 'bathtub', x: 3.9, z: 3.15, rotation: Math.PI, scale: 1 },
+    { id: 'b3_i9', type: 'vanity', x: 3.3, z: 0.70, rotation: 0, scale: 1 },
+    { id: 'b3_i10', type: 'toilet', x: 2.2, z: 3.15, rotation: Math.PI, scale: 1 },
+    { id: 'b3_i11', type: 'monstera', x: -4.4, z: -3.1, rotation: 0.3, scale: 1 },
+    { id: 'b3_i12', type: 'oak_tree', x: -8.0, z: -2.0, rotation: 0, scale: 1 },
+  ];
+  return { name: 'Basic 3-Room Template', roofColor: '#334155', walls, openings, floors, items };
+}
+
+function basic4RoomPreset() {
+  // Basic 4-Room Template (12m x 8.5m):
+  // Room 1: Living Room (top-left)
+  // Room 2: Separate Kitchen & Dining (top-right)
+  // Room 3: Master Bedroom (bottom-left)
+  // Room 4: Bathroom & Laundry (bottom-right)
+  const walls = [
+    { id: 'b4_n', x1: -6.0, z1: -4.25, x2: 6.0, z2: -4.25, height: 2.9, thickness: 0.18, color: '#f4f1ea' },
+    { id: 'b4_e', x1: 6.0, z1: -4.25, x2: 6.0, z2: 4.25, height: 2.9, thickness: 0.18, color: '#f4f1ea' },
+    { id: 'b4_s', x1: 6.0, z1: 4.25, x2: -6.0, z2: 4.25, height: 2.9, thickness: 0.18, color: '#f4f1ea' },
+    { id: 'b4_w', x1: -6.0, z1: 4.25, x2: -6.0, z2: -4.25, height: 2.9, thickness: 0.18, color: '#f4f1ea' },
+    // Kitchen partition wall
+    { id: 'b4_kw', x1: 1.0, z1: -4.25, x2: 1.0, z2: 0.25, height: 2.9, thickness: 0.14, color: '#f7f5f0' },
+    // Bedroom & Bath partitions with center entry hallway
+    { id: 'b4_bn', x1: -6.0, z1: 0.25, x2: -1.0, z2: 0.25, height: 2.9, thickness: 0.14, color: '#f7f5f0' },
+    { id: 'b4_be', x1: -1.0, z1: 0.25, x2: -1.0, z2: 4.25, height: 2.9, thickness: 0.14, color: '#f7f5f0' },
+    { id: 'b4_ban', x1: 1.6, z1: 0.25, x2: 6.0, z2: 0.25, height: 2.9, thickness: 0.14, color: '#f7f5f0' },
+    { id: 'b4_baw', x1: 1.6, z1: 0.25, x2: 1.6, z2: 4.25, height: 2.9, thickness: 0.14, color: '#f7f5f0' },
+  ];
+  const openings = [
+    { id: 'b4_o1', wallId: 'b4_s', type: 'door_single', t: 0.47, width: 1.0, height: 2.15, sillHeight: 0, color: '#7c4d2b' },
+    { id: 'b4_o2', wallId: 'b4_n', type: 'door_double', t: 0.28, width: 2.2, height: 2.18, sillHeight: 0, color: '#334155' },
+    { id: 'b4_o3', wallId: 'b4_n', type: 'window_std', t: 0.78, width: 1.5, height: 1.28, sillHeight: 0.95, color: '#334155' },
+    { id: 'b4_o4', wallId: 'b4_s', type: 'window_std', t: 0.78, width: 1.5, height: 1.3, sillHeight: 0.88, color: '#334155' },
+    { id: 'b4_o5', wallId: 'b4_kw', type: 'door_single', t: 0.75, width: 0.95, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+    { id: 'b4_o6', wallId: 'b4_be', type: 'door_single', t: 0.25, width: 0.92, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+    { id: 'b4_o7', wallId: 'b4_baw', type: 'door_single', t: 0.25, width: 0.88, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+  ];
+  const floors = [
+    { id: 'b4_f1', x: -6.0, z: -4.25, w: 12.0, d: 8.5, material: 'wood', label: 'Living Room' },
+    { id: 'b4_f2', x: 1.0, z: -4.25, w: 5.0, d: 4.5, material: 'tile', label: 'Kitchen & Dining' },
+    { id: 'b4_f3', x: -6.0, z: 0.25, w: 5.0, d: 4.0, material: 'carpet', label: 'Master Bedroom' },
+    { id: 'b4_f4', x: 1.6, z: 0.25, w: 4.4, d: 4.0, material: 'tile', label: 'Bathroom & Laundry' },
+  ];
+  const items = [
+    { id: 'b4_i1', type: 'sectional', x: -4.2, z: -2.0, rotation: Math.PI / 2, scale: 1 },
+    { id: 'b4_i2', type: 'coffee_table', x: -2.9, z: -2.0, rotation: Math.PI / 2, scale: 1 },
+    { id: 'b4_i3', type: 'tv_console', x: 0.45, z: -2.0, rotation: -Math.PI / 2, scale: 0.95, tvChannel: 'ocean' },
+    { id: 'b4_i4', type: 'ac_indoor', x: -5.78, z: -2.8, rotation: Math.PI / 2, scale: 1 },
+    { id: 'b4_i5', type: 'stove', x: 5.4, z: -2.4, rotation: -Math.PI / 2, scale: 1, stoveFlame: 'high' },
+    { id: 'b4_i6', type: 'kitchen_sink', x: 3.6, z: -3.8, rotation: 0, scale: 1 },
+    { id: 'b4_i7', type: 'fridge', x: 1.75, z: -3.75, rotation: 0, scale: 1 },
+    { id: 'b4_i8', type: 'dining_set', x: 3.4, z: -1.3, rotation: 0, scale: 0.95 },
+    { id: 'b4_i9', type: 'queen_bed', x: -4.7, z: 2.2, rotation: Math.PI / 2, scale: 1 },
+    { id: 'b4_i10', type: 'wardrobe', x: -2.2, z: 0.72, rotation: 0, scale: 1, wardrobeOpen: true },
+    { id: 'b4_i11', type: 'bathtub', x: 4.8, z: 3.6, rotation: Math.PI, scale: 1 },
+    { id: 'b4_i12', type: 'vanity', x: 3.6, z: 0.70, rotation: 0, scale: 1 },
+    { id: 'b4_i13', type: 'toilet', x: 2.2, z: 3.6, rotation: Math.PI, scale: 1 },
+    { id: 'b4_i14', type: 'laundry_tower', x: 5.35, z: 1.0, rotation: -Math.PI / 2, scale: 1 },
+    { id: 'b4_i15', type: 'fiddle_fig', x: -5.3, z: -0.4, rotation: 0, scale: 1 },
+    { id: 'b4_i16', type: 'oak_tree', x: -9.2, z: -2.5, rotation: 0, scale: 1 },
+    { id: 'b4_i17', type: 'cherry_tree', x: 9.0, z: 2.4, rotation: 0.4, scale: 1 },
+  ];
+  return { name: 'Basic 4-Room Template', roofColor: '#334155', walls, openings, floors, items };
+}
+
+function basic5RoomPreset() {
+  // Basic 5-Room Family Template (14m x 9m):
+  // Room 1: Living & Dining (top-left)
+  // Room 2: Kitchen & Laundry (top-right)
+  // Room 3: Master Bedroom (bottom-left)
+  // Room 4: Bedroom 2 (bottom-center-left)
+  // Room 5: Bathroom (bottom-right)
+  const walls = [
+    { id: 'b5_n', x1: -7.0, z1: -4.5, x2: 7.0, z2: -4.5, height: 2.95, thickness: 0.18, color: '#f4f1ea' },
+    { id: 'b5_e', x1: 7.0, z1: -4.5, x2: 7.0, z2: 4.5, height: 2.95, thickness: 0.18, color: '#f4f1ea' },
+    { id: 'b5_s', x1: 7.0, z1: 4.5, x2: -7.0, z2: 4.5, height: 2.95, thickness: 0.18, color: '#f4f1ea' },
+    { id: 'b5_w', x1: -7.0, z1: 4.5, x2: -7.0, z2: -4.5, height: 2.95, thickness: 0.18, color: '#f4f1ea' },
+    // Kitchen wall
+    { id: 'b5_kw', x1: 1.5, z1: -4.5, x2: 1.5, z2: 0.5, height: 2.95, thickness: 0.14, color: '#f7f5f0' },
+    // Bedroom 1 (x: -7..-2.8, z: 0.5..4.5)
+    { id: 'b5_b1n', x1: -7.0, z1: 0.5, x2: -2.8, z2: 0.5, height: 2.95, thickness: 0.14, color: '#f7f5f0' },
+    { id: 'b5_b1e', x1: -2.8, z1: 0.5, x2: -2.8, z2: 4.5, height: 2.95, thickness: 0.14, color: '#f7f5f0' },
+    // Bedroom 2 (x: -2.8..1.2, z: 0.5..4.5)
+    { id: 'b5_b2n', x1: -2.8, z1: 0.5, x2: 1.2, z2: 0.5, height: 2.95, thickness: 0.14, color: '#f7f5f0' },
+    { id: 'b5_b2e', x1: 1.2, z1: 0.5, x2: 1.2, z2: 4.5, height: 2.95, thickness: 0.14, color: '#f7f5f0' },
+    // Bathroom (x: 3.4..7.0, z: 0.5..4.5) — Entry Hall sits cleanly at x: 1.2..3.4!
+    { id: 'b5_ban', x1: 3.4, z1: 0.5, x2: 7.0, z2: 0.5, height: 2.95, thickness: 0.14, color: '#f7f5f0' },
+    { id: 'b5_baw', x1: 3.4, z1: 0.5, x2: 3.4, z2: 4.5, height: 2.95, thickness: 0.14, color: '#f7f5f0' },
+  ];
+  const openings = [
+    { id: 'b5_o1', wallId: 'b5_s', type: 'door_single', t: 0.34, width: 1.05, height: 2.18, sillHeight: 0, color: '#7c4d2b' },
+    { id: 'b5_o2', wallId: 'b5_n', type: 'door_double', t: 0.25, width: 2.4, height: 2.2, sillHeight: 0, color: '#334155' },
+    { id: 'b5_o3', wallId: 'b5_n', type: 'window_std', t: 0.78, width: 1.6, height: 1.3, sillHeight: 0.95, color: '#334155' },
+    { id: 'b5_o4', wallId: 'b5_s', type: 'window_std', t: 0.85, width: 1.5, height: 1.3, sillHeight: 0.88, color: '#334155' },
+    { id: 'b5_o5', wallId: 'b5_s', type: 'window_std', t: 0.56, width: 1.5, height: 1.3, sillHeight: 0.88, color: '#334155' },
+    { id: 'b5_o6', wallId: 'b5_kw', type: 'door_single', t: 0.78, width: 0.95, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+    { id: 'b5_o7', wallId: 'b5_b1n', type: 'door_single', t: 0.76, width: 0.90, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+    { id: 'b5_o8', wallId: 'b5_b2n', type: 'door_single', t: 0.76, width: 0.90, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+    { id: 'b5_o9', wallId: 'b5_baw', type: 'door_single', t: 0.25, width: 0.88, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
+  ];
+  const floors = [
+    { id: 'b5_f1', x: -7.0, z: -4.5, w: 14.0, d: 9.0, material: 'wood', label: 'Living & Dining' },
+    { id: 'b5_f2', x: 1.5, z: -4.5, w: 5.5, d: 5.0, material: 'tile', label: 'Kitchen & Laundry' },
+    { id: 'b5_f3', x: -7.0, z: 0.5, w: 4.2, d: 4.0, material: 'carpet', label: 'Master Bedroom' },
+    { id: 'b5_f4', x: -2.8, z: 0.5, w: 4.0, d: 4.0, material: 'carpet', label: 'Bedroom 2' },
+    { id: 'b5_f5', x: 3.4, z: 0.5, w: 3.6, d: 4.0, material: 'tile', label: 'Bathroom' },
+  ];
+  const items = [
+    // Living & Dining
+    { id: 'b5_i1', type: 'sectional', x: -5.0, z: -2.1, rotation: Math.PI / 2, scale: 1 },
+    { id: 'b5_i2', type: 'coffee_table', x: -3.7, z: -2.1, rotation: Math.PI / 2, scale: 1 },
+    { id: 'b5_i3', type: 'tv_console', x: -1.6, z: -2.1, rotation: -Math.PI / 2, scale: 1, tvChannel: 'ocean' },
+    { id: 'b5_i4', type: 'dining_set', x: -0.2, z: -3.4, rotation: 0, scale: 0.95 },
+    { id: 'b5_i5', type: 'ac_indoor', x: -6.78, z: -3.2, rotation: Math.PI / 2, scale: 1 },
+    // Kitchen & Laundry
+    { id: 'b5_i6', type: 'stove', x: 6.4, z: -2.4, rotation: -Math.PI / 2, scale: 1, stoveFlame: 'high' },
+    { id: 'b5_i7', type: 'kitchen_sink', x: 4.4, z: -4.05, rotation: 0, scale: 1 },
+    { id: 'b5_i8', type: 'fridge', x: 2.3, z: -4.0, rotation: 0, scale: 1 },
+    { id: 'b5_i9', type: 'kitchen_island', x: 4.1, z: -1.8, rotation: 0, scale: 0.95 },
+    { id: 'b5_i10', type: 'washer', x: 6.4, z: -0.3, rotation: -Math.PI / 2, scale: 1 },
+    { id: 'b5_i11', type: 'dryer', x: 6.4, z: -1.05, rotation: -Math.PI / 2, scale: 1 },
+    // Master Bedroom
+    { id: 'b5_i12', type: 'queen_bed', x: -5.6, z: 2.6, rotation: Math.PI / 2, scale: 1 },
+    { id: 'b5_i13', type: 'wardrobe', x: -3.3, z: 2.6, rotation: -Math.PI / 2, scale: 0.95, wardrobeOpen: true },
+    // Bedroom 2
+    { id: 'b5_i14', type: 'queen_bed', x: -1.5, z: 2.6, rotation: Math.PI / 2, scale: 0.95 },
+    { id: 'b5_i15', type: 'desk_chair', x: -0.7, z: 1.0, rotation: 0, scale: 0.9 },
+    // Bathroom
+    { id: 'b5_i16', type: 'bathtub', x: 5.9, z: 3.85, rotation: Math.PI, scale: 1 },
+    { id: 'b5_i17', type: 'vanity', x: 5.2, z: 0.95, rotation: 0, scale: 1 },
+    { id: 'b5_i18', type: 'toilet', x: 4.0, z: 3.85, rotation: Math.PI, scale: 1 },
+    // Plants & Trees
+    { id: 'b5_i19', type: 'monstera', x: -6.3, z: -0.2, rotation: 0.4, scale: 1 },
+    { id: 'b5_i20', type: 'fiddle_fig', x: 0.9, z: -0.2, rotation: 0, scale: 1 },
+    { id: 'b5_i21', type: 'oak_tree', x: -10.5, z: -2.0, rotation: 0, scale: 1 },
+    { id: 'b5_i22', type: 'pine_tree', x: 10.2, z: -2.5, rotation: 0, scale: 1 },
+  ];
+  return { name: 'Basic 5-Room Template', roofColor: '#334155', walls, openings, floors, items };
 }
 
 function emptyLotPreset() {
