@@ -739,8 +739,12 @@ export class AppUI {
     const isFt = this.store.ui.units === 'ft';
     const factor = isFt ? 3.28084 : 1;
     const unitLbl = isFt ? 'ft' : 'm';
-    const defLen = Math.round((m.lengthM > 4 ? Math.min(20, m.lengthM * 0.65) : 13) * factor);
-    const defWid = Math.round((m.widthM > 4 ? Math.min(15, m.widthM) : 9) * factor);
+    const defLen = Math.round((m.lengthM > 4 ? Math.min(20, m.lengthM * 0.65) : 14) * factor);
+    const defWid = Math.round((m.widthM > 4 ? Math.min(15, m.widthM) : 10) * factor);
+    const defBedW = isFt ? 12 : 3.6;
+    const defBedD = isFt ? 11 : 3.4;
+    const defBathW = isFt ? 8 : 2.5;
+    const defBathD = isFt ? 8 : 2.4;
 
     this.houseSizeModalBody.innerHTML = `
       <div class="stat-grid" style="grid-template-columns: repeat(3, 1fr);">
@@ -755,28 +759,75 @@ export class AppUI {
       <div class="prop-card">
         <div class="prop-title">🏗️ Build Custom Size Floor Plan</div>
         <div style="font-size:11.5px;color:var(--text-muted);">
-          Choose your main house length & width below to generate a furnished custom floor plan instantly.
+          Set your house size, number of bedrooms & bathrooms, and each room's size.
         </div>
+
         <div class="prop-btn-row">
           <div class="prop-row">
-            <label class="prop-label"><span>Main House Length (${unitLbl})</span></label>
-            <input type="number" id="genLength" class="prop-input" min="${isFt ? 22 : 7}" max="${isFt ? 80 : 24}" step="1" value="${defLen}" />
+            <label class="prop-label"><span>House Length (${unitLbl})</span></label>
+            <input type="number" id="genLength" class="prop-input" min="${isFt ? 24 : 7}" max="${isFt ? 105 : 32}" step="1" value="${defLen}" />
           </div>
           <div class="prop-row">
-            <label class="prop-label"><span>Main House Width (${unitLbl})</span></label>
-            <input type="number" id="genWidth" class="prop-input" min="${isFt ? 18 : 6}" max="${isFt ? 60 : 18}" step="1" value="${defWid}" />
+            <label class="prop-label"><span>House Width (${unitLbl})</span></label>
+            <input type="number" id="genWidth" class="prop-input" min="${isFt ? 20 : 6}" max="${isFt ? 75 : 23}" step="1" value="${defWid}" />
           </div>
         </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:8px;display:flex;flex-direction:column;gap:8px;">
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div class="prop-row">
+              <label class="prop-label"><span>🛏️ Bedrooms</span></label>
+              <select id="genNumBeds" class="prop-select">
+                <option value="1">1 Bedroom</option>
+                <option value="2" selected>2 Bedrooms</option>
+                <option value="3">3 Bedrooms</option>
+                <option value="4">4 Bedrooms</option>
+                <option value="5">5 Bedrooms</option>
+              </select>
+            </div>
+            <div class="prop-row">
+              <label class="prop-label"><span>Bed Width (${unitLbl})</span></label>
+              <input type="number" id="genBedW" class="prop-input" min="${isFt ? 9 : 2.7}" max="${isFt ? 20 : 6}" step="${isFt ? 1 : 0.2}" value="${defBedW}" />
+            </div>
+            <div class="prop-row">
+              <label class="prop-label"><span>Bed Length (${unitLbl})</span></label>
+              <input type="number" id="genBedD" class="prop-input" min="${isFt ? 9 : 2.7}" max="${isFt ? 19 : 5.8}" step="${isFt ? 1 : 0.2}" value="${defBedD}" />
+            </div>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;">
+            <div class="prop-row">
+              <label class="prop-label"><span>🛁 Bathrooms</span></label>
+              <select id="genNumBaths" class="prop-select">
+                <option value="1">1 Bathroom</option>
+                <option value="2" selected>2 Bathrooms</option>
+                <option value="3">3 Bathrooms</option>
+                <option value="4">4 Bathrooms</option>
+              </select>
+            </div>
+            <div class="prop-row">
+              <label class="prop-label"><span>Bath Width (${unitLbl})</span></label>
+              <input type="number" id="genBathW" class="prop-input" min="${isFt ? 6 : 1.8}" max="${isFt ? 15 : 4.5}" step="${isFt ? 1 : 0.2}" value="${defBathW}" />
+            </div>
+            <div class="prop-row">
+              <label class="prop-label"><span>Bath Length (${unitLbl})</span></label>
+              <input type="number" id="genBathD" class="prop-input" min="${isFt ? 6 : 1.8}" max="${isFt ? 15 : 4.5}" step="${isFt ? 1 : 0.2}" value="${defBathD}" />
+            </div>
+          </div>
+        </div>
+
+        <div id="genPreviewBar" style="background:#0f172a;border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:11.5px;color:#cbd5e1;line-height:1.5;"></div>
+
         <div class="check-row">
           <label><input type="checkbox" id="genGarage" checked /> 🚗 Attached Garage</label>
           <label><input type="checkbox" id="genGym" checked /> 🏋️ Home Gym</label>
           <label><input type="checkbox" id="genKids" checked /> 🧸 Kids Place</label>
         </div>
-        <button class="btn-primary" id="btnGenerateHouse">✨ Generate Floor Plan with These Dimensions</button>
+        <button class="btn-primary" id="btnGenerateHouse">✨ Generate Floor Plan</button>
       </div>
 
       <div class="prop-card">
-        <div class="prop-title">📋 Room-by-Room Accommodation Breakdown</div>
+        <div class="prop-title">📋 Current Room-by-Room Breakdown</div>
         <table class="room-table">
           <thead>
             <tr><th>Room / Zone</th><th>Dimensions</th><th>Area</th></tr>
@@ -793,19 +844,53 @@ export class AppUI {
       </div>
     `;
 
-    document.getElementById('btnGenerateHouse').addEventListener('click', () => {
-      const rawL = Number(document.getElementById('genLength').value) || defLen;
-      const rawW = Number(document.getElementById('genWidth').value) || defWid;
-      const lengthM = isFt ? rawL / 3.28084 : rawL;
-      const widthM = isFt ? rawW / 3.28084 : rawW;
-      const includeGarage = document.getElementById('genGarage').checked;
-      const includeGym = document.getElementById('genGym').checked;
-      const includeKids = document.getElementById('genKids').checked;
+    const readForm = () => {
+      const toM = (v) => (isFt ? v / 3.28084 : v);
+      return {
+        lengthM: toM(Number(document.getElementById('genLength').value) || defLen),
+        widthM: toM(Number(document.getElementById('genWidth').value) || defWid),
+        numBedrooms: Number(document.getElementById('genNumBeds').value) || 2,
+        bedW: toM(Number(document.getElementById('genBedW').value) || defBedW),
+        bedD: toM(Number(document.getElementById('genBedD').value) || defBedD),
+        numBathrooms: Number(document.getElementById('genNumBaths').value) || 2,
+        bathW: toM(Number(document.getElementById('genBathW').value) || defBathW),
+        bathD: toM(Number(document.getElementById('genBathD').value) || defBathD),
+        includeGarage: document.getElementById('genGarage').checked,
+        includeGym: document.getElementById('genGym').checked,
+        includeKids: document.getElementById('genKids').checked,
+      };
+    };
 
-      this.store.generateCustomHouse({ lengthM, widthM, includeGarage, includeGym, includeKids });
+    const updatePreview = () => {
+      const cfg = readForm();
+      const bedsArea = cfg.numBedrooms * cfg.bedW * cfg.bedD;
+      const bathsArea = cfg.numBathrooms * cfg.bathW * cfg.bathD;
+      const kidsArea = cfg.includeKids ? 3.6 * Math.min(cfg.widthM * 0.72, 6.0) : 0;
+      const gymArea = cfg.includeGarage && cfg.includeGym ? 5.4 * 3.2 : 0;
+      const mainArea = Math.max(cfg.lengthM * cfg.widthM, bedsArea + bathsArea + 34);
+      const totalAccom = mainArea + kidsArea + gymArea;
+      const bar = document.getElementById('genPreviewBar');
+      if (bar) {
+        bar.innerHTML = `
+          <b>Estimated Plan:</b> ${cfg.numBedrooms} Bed (${this.store.formatArea(bedsArea)}) + ${cfg.numBathrooms} Bath (${this.store.formatArea(bathsArea)})
+          • <b>Est. Total Accommodation:</b> <span style="color:#93c5fd;font-weight:700;">${this.store.formatArea(totalAccom)}</span>
+          (Sleeps ~${cfg.numBedrooms * 2 + (cfg.includeKids ? 2 : 0)})
+        `;
+      }
+    };
+
+    for (const id of ['genLength', 'genWidth', 'genNumBeds', 'genBedW', 'genBedD', 'genNumBaths', 'genBathW', 'genBathD', 'genGarage', 'genGym', 'genKids']) {
+      document.getElementById(id)?.addEventListener('input', updatePreview);
+      document.getElementById(id)?.addEventListener('change', updatePreview);
+    }
+    updatePreview();
+
+    document.getElementById('btnGenerateHouse').addEventListener('click', () => {
+      const cfg = readForm();
+      this.store.generateCustomHouse(cfg);
       this.canvas2D.resetView();
       this.houseSizeModal.classList.add('hidden');
-      this.showToast(`Generated custom ${this.store.formatLength(lengthM)} × ${this.store.formatLength(widthM)} home!`);
+      this.showToast(`Generated ${cfg.numBedrooms} Bed, ${cfg.numBathrooms} Bath home!`);
     });
 
     this.houseSizeModal.classList.remove('hidden');

@@ -473,72 +473,253 @@ export class Store {
     };
   }
 
-  // Generate a custom-sized furnished house floor plan to exact user dimensions (meters)
-  generateCustomHouse({ lengthM = 14, widthM = 10, wallHeight = 2.95, includeGarage = true, includeGym = true, includeKids = true }) {
-    const L = Math.max(6, Math.min(26, lengthM));
-    const W = Math.max(5, Math.min(20, widthM));
+  // Generate a custom-sized furnished house floor plan with exact bedroom/bathroom counts & sizes (meters)
+  generateCustomHouse({
+    lengthM = 14,
+    widthM = 10,
+    wallHeight = 2.95,
+    numBedrooms = 2,
+    bedW = 3.6,
+    bedD = 3.4,
+    numBathrooms = 2,
+    bathW = 2.5,
+    bathD = 2.4,
+    includeGarage = true,
+    includeGym = true,
+    includeKids = true,
+  }) {
+    const nBeds = Math.max(1, Math.min(5, Math.round(numBedrooms)));
+    const nBaths = Math.max(1, Math.min(4, Math.round(numBathrooms)));
+    const bW = Math.max(2.6, Math.min(6.5, bedW));
+    const bD = Math.max(2.6, Math.min(6.0, bedD));
+    const baW = Math.max(1.8, Math.min(4.5, bathW));
+    const baD = Math.max(1.8, Math.min(4.5, bathD));
+
+    // Split bedrooms & bathrooms cleanly between South private row and (when >=3) North-West row
+    const southBeds = nBeds >= 3 ? Math.ceil(nBeds / 2) : nBeds;
+    const northBeds = nBeds - southBeds;
+    const southBaths = nBaths >= 3 ? Math.ceil(nBaths / 2) : nBaths;
+    const northBaths = nBaths - southBaths;
+
+    const minHallW = 2.0;
+    const southNeededL = southBeds * bW + minHallW + southBaths * baW;
+    const northRoomsW = northBeds * bW + northBaths * baW;
+    const minLivingKitchenW = 7.4;
+    const northNeededL = northRoomsW > 0 ? northRoomsW + minLivingKitchenW : minLivingKitchenW;
+
+    const southD = Math.max(bD, baD);
+    const hasNorthRooms = northBeds > 0 || northBaths > 0;
+    const northRowRoomD = hasNorthRooms ? Math.max(bD, baD) : 0;
+    const minNorthD = hasNorthRooms ? northRowRoomD + 1.8 : 4.4;
+
+    const L = Math.max(7, Math.min(34, Math.max(lengthM, southNeededL, northNeededL)));
+    const W = Math.max(6, Math.min(24, Math.max(widthM, southD + minNorthD)));
     const hL = L / 2;
     const hW = W / 2;
-    const splitZ = 0.4; // living/kitchen north, bedrooms/bath south
-    const kitX = hL * 0.12;
-    const bedX = -hL * 0.18;
-    const bathX = hL * 0.42;
+    const splitZ = hW - southD; // South row sits at z: splitZ .. hW
 
     const walls = [
       { id: 'cw_n', x1: -hL, z1: -hW, x2: hL, z2: -hW, height: wallHeight, thickness: 0.2, color: '#f4f1ea' },
       { id: 'cw_e', x1: hL, z1: -hW, x2: hL, z2: hW, height: wallHeight, thickness: 0.2, color: '#f4f1ea' },
       { id: 'cw_s', x1: hL, z1: hW, x2: -hL, z2: hW, height: wallHeight, thickness: 0.2, color: '#f4f1ea' },
       { id: 'cw_w', x1: -hL, z1: hW, x2: -hL, z2: -hW, height: wallHeight, thickness: 0.2, color: '#f4f1ea' },
-      // Master bedroom walls
-      { id: 'cw_bn', x1: -hL, z1: splitZ, x2: bedX, z2: splitZ, height: wallHeight, thickness: 0.14, color: '#f7f5f0' },
-      { id: 'cw_be', x1: bedX, z1: splitZ, x2: bedX, z2: hW, height: wallHeight, thickness: 0.14, color: '#f7f5f0' },
-      // Bathroom walls
-      { id: 'cw_ban', x1: bathX, z1: splitZ, x2: hL, z2: splitZ, height: wallHeight, thickness: 0.14, color: '#f7f5f0' },
-      { id: 'cw_baw', x1: bathX, z1: splitZ, x2: bathX, z2: hW, height: wallHeight, thickness: 0.14, color: '#f7f5f0' },
     ];
 
-    const openings = [
-      { id: 'co_front', wallId: 'cw_s', type: 'door_single', t: 0.45, width: 1.05, height: 2.15, sillHeight: 0, color: '#7c4d2b' },
-      { id: 'co_patio', wallId: 'cw_n', type: 'door_double', t: 0.28, width: Math.min(2.4, L * 0.24), height: 2.18, sillHeight: 0, color: '#334155' },
-      { id: 'co_kwin', wallId: 'cw_n', type: 'window_std', t: 0.72, width: 1.5, height: 1.28, sillHeight: 0.95, color: '#334155' },
-      { id: 'co_bwin', wallId: 'cw_s', type: 'window_std', t: 0.78, width: 1.5, height: 1.30, sillHeight: 0.88, color: '#334155' },
-      { id: 'co_bdoor', wallId: 'cw_be', type: 'door_single', t: 0.25, width: 0.92, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
-      { id: 'co_badoor', wallId: 'cw_baw', type: 'door_single', t: 0.25, width: 0.88, height: 2.1, sillHeight: 0, color: '#8b5e3c' },
-    ];
-
+    const openings = [];
     const floors = [
-      { id: 'cf_main', x: -hL, z: -hW, w: L, d: W, material: 'wood', label: 'Living & Dining' },
-      { id: 'cf_kit', x: kitX, z: -hW, w: hL - kitX, d: hW + splitZ, material: 'tile', label: 'Kitchen & Laundry' },
-      { id: 'cf_bed', x: -hL, z: splitZ, w: bedX - (-hL), d: hW - splitZ, material: 'carpet', label: 'Master Bedroom' },
-      { id: 'cf_bath', x: bathX, z: splitZ, w: hL - bathX, d: hW - splitZ, material: 'tile', label: 'Bathroom' },
-      { id: 'cf_deck', x: -hL, z: -hW - 3.2, w: L * 0.65, d: 3.2, material: 'deck', label: 'Back Deck' },
+      { id: 'cf_main', x: -hL, z: -hW, w: L, d: W, material: 'wood', label: 'Living & Hallway' },
+      { id: 'cf_deck', x: -hL, z: -hW - 3.2, w: Math.min(L * 0.6, 9.5), d: 3.2, material: 'deck', label: 'Back Deck' },
     ];
+    const items = [];
 
-    const items = [
-      // Living & Running TV & AC
-      { id: 'ci_sec', type: 'sectional', x: -hL + 1.8, z: -hW * 0.45, rotation: Math.PI / 2, scale: 1 },
-      { id: 'ci_tv', type: 'tv_console', x: kitX - 0.9, z: -hW * 0.45, rotation: -Math.PI / 2, scale: 1, tvChannel: 'ocean' },
-      { id: 'ci_ac1', type: 'ac_indoor', x: -hL + 0.22, z: -hW + 1.0, rotation: Math.PI / 2, scale: 1 },
+    let bedIdx = 0;
+    let bathIdx = 0;
+
+    // Helper to build a furnished Bedroom of exact bW x bD at (rx, rz)
+    // doorSide: 'north' (opening at z=rz) or 'south' (opening at z=rz+bD)
+    const placeBedroom = (rx, rz, doorSide) => {
+      bedIdx++;
+      const tag = `bed${bedIdx}`;
+      const label = bedIdx === 1 ? 'Master Bedroom' : `Bedroom ${bedIdx}`;
+      floors.push({ id: `cf_${tag}`, x: rx, z: rz, w: bW, d: bD, material: 'carpet', label });
+
+      // Interior partition walls (only add walls not already on exterior shell)
+      if (Math.abs(rx - (-hL)) > 0.05) {
+        walls.push({ id: `cw_${tag}_w`, x1: rx, z1: rz, x2: rx, z2: rz + bD, height: wallHeight, thickness: 0.14, color: '#f7f5f0' });
+      }
+      if (Math.abs(rx + bW - hL) > 0.05) {
+        walls.push({ id: `cw_${tag}_e`, x1: rx + bW, z1: rz, x2: rx + bW, z2: rz + bD, height: wallHeight, thickness: 0.14, color: '#f7f5f0' });
+      }
+
+      if (doorSide === 'north') {
+        const wnId = `cw_${tag}_n`;
+        walls.push({ id: wnId, x1: rx, z1: rz, x2: rx + bW, z2: rz, height: wallHeight, thickness: 0.14, color: '#f7f5f0' });
+        openings.push({ id: `co_${tag}_d`, wallId: wnId, type: 'door_single', t: 0.5, width: 0.90, height: 2.10, sillHeight: 0, color: '#8b5e3c' });
+        // Exterior window on south wall
+        const tWin = 1 - ((rx + bW / 2) - (-hL)) / L; // cw_s goes +hL -> -hL
+        openings.push({ id: `co_${tag}_win`, wallId: 'cw_s', type: 'window_std', t: Math.max(0.06, Math.min(0.94, tWin)), width: Math.min(1.45, bW - 0.6), height: 1.30, sillHeight: 0.88, color: '#334155' });
+      } else {
+        const wsId = `cw_${tag}_s`;
+        walls.push({ id: wsId, x1: rx, z1: rz + bD, x2: rx + bW, z2: rz + bD, height: wallHeight, thickness: 0.14, color: '#f7f5f0' });
+        openings.push({ id: `co_${tag}_d`, wallId: wsId, type: 'door_single', t: 0.5, width: 0.90, height: 2.10, sillHeight: 0, color: '#8b5e3c' });
+        // Exterior window on north wall
+        const tWin = ((rx + bW / 2) - (-hL)) / L; // cw_n goes -hL -> +hL
+        openings.push({ id: `co_${tag}_win`, wallId: 'cw_n', type: 'window_std', t: Math.max(0.06, Math.min(0.94, tWin)), width: Math.min(1.45, bW - 0.6), height: 1.30, sillHeight: 0.88, color: '#334155' });
+      }
+
+      // Furnish bedroom: Queen Bed, Nightstand, Wardrobe with Clothes!
+      const bedScale = bW < 3.0 || bD < 3.0 ? 0.84 : 1.0;
+      const cx = rx + bW / 2;
+      const cz = rz + bD / 2;
+      if (doorSide === 'north') {
+        items.push({ id: `ci_${tag}_bed`, type: 'queen_bed', x: rx + Math.min(1.25, bW * 0.36), z: cz + 0.1, rotation: Math.PI / 2, scale: bedScale });
+        if (bW >= 3.1) {
+          items.push({ id: `ci_${tag}_ward`, type: 'wardrobe', x: rx + bW - 0.45, z: cz, rotation: -Math.PI / 2, scale: Math.min(1, (bD - 0.6) / 1.7), wardrobeOpen: true });
+        }
+        if (bedIdx === 1) {
+          items.push({ id: `ci_${tag}_ac`, type: 'ac_indoor', x: cx, z: rz + 0.22, rotation: 0, scale: 1 });
+        }
+      } else {
+        items.push({ id: `ci_${tag}_bed`, type: 'queen_bed', x: rx + Math.min(1.25, bW * 0.36), z: cz - 0.1, rotation: Math.PI / 2, scale: bedScale });
+        if (bW >= 3.1) {
+          items.push({ id: `ci_${tag}_ward`, type: 'wardrobe', x: rx + bW - 0.45, z: cz, rotation: -Math.PI / 2, scale: Math.min(1, (bD - 0.6) / 1.7), wardrobeOpen: true });
+        }
+      }
+    };
+
+    // Helper to build a furnished Bathroom of exact baW x baD at (rx, rz)
+    const placeBathroom = (rx, rz, doorSide) => {
+      bathIdx++;
+      const tag = `bath${bathIdx}`;
+      const label = `Bathroom ${bathIdx}`;
+      floors.push({ id: `cf_${tag}`, x: rx, z: rz, w: baW, d: baD, material: 'tile', label });
+
+      if (Math.abs(rx - (-hL)) > 0.05) {
+        walls.push({ id: `cw_${tag}_w`, x1: rx, z1: rz, x2: rx, z2: rz + baD, height: wallHeight, thickness: 0.14, color: '#f7f5f0' });
+      }
+      if (Math.abs(rx + baW - hL) > 0.05) {
+        walls.push({ id: `cw_${tag}_e`, x1: rx + baW, z1: rz, x2: rx + baW, z2: rz + baD, height: wallHeight, thickness: 0.14, color: '#f7f5f0' });
+      }
+
+      if (doorSide === 'north') {
+        const wnId = `cw_${tag}_n`;
+        walls.push({ id: wnId, x1: rx, z1: rz, x2: rx + baW, z2: rz, height: wallHeight, thickness: 0.14, color: '#f7f5f0' });
+        openings.push({ id: `co_${tag}_d`, wallId: wnId, type: 'door_single', t: 0.5, width: 0.84, height: 2.10, sillHeight: 0, color: '#8b5e3c' });
+        const tWin = 1 - ((rx + baW / 2) - (-hL)) / L;
+        openings.push({ id: `co_${tag}_win`, wallId: 'cw_s', type: 'window_std', t: Math.max(0.06, Math.min(0.94, tWin)), width: Math.min(1.0, baW - 0.5), height: 0.95, sillHeight: 1.25, color: '#334155' });
+      } else {
+        const wsId = `cw_${tag}_s`;
+        walls.push({ id: wsId, x1: rx, z1: rz + baD, x2: rx + baW, z2: rz + baD, height: wallHeight, thickness: 0.14, color: '#f7f5f0' });
+        openings.push({ id: `co_${tag}_d`, wallId: wsId, type: 'door_single', t: 0.5, width: 0.84, height: 2.10, sillHeight: 0, color: '#8b5e3c' });
+        const tWin = ((rx + baW / 2) - (-hL)) / L;
+        openings.push({ id: `co_${tag}_win`, wallId: 'cw_n', type: 'window_std', t: Math.max(0.06, Math.min(0.94, tWin)), width: Math.min(1.0, baW - 0.5), height: 0.95, sillHeight: 1.25, color: '#334155' });
+      }
+
+      // Furnish bathroom: Shower or Tub, Vanity, Toilet
+      const backZ = doorSide === 'north' ? rz + baD - 0.50 : rz + 0.50;
+      const rotBack = doorSide === 'north' ? Math.PI : 0;
+      items.push({
+        id: `ci_${tag}_tub`,
+        type: baW >= 2.3 ? 'bathtub' : 'shower',
+        x: rx + baW - (baW >= 2.3 ? 0.95 : 0.60),
+        z: backZ,
+        rotation: rotBack,
+        scale: baW < 2.2 ? 0.82 : 0.92,
+      });
+      items.push({ id: `ci_${tag}_toi`, type: 'toilet', x: rx + 0.42, z: backZ, rotation: rotBack, scale: 0.95 });
+      items.push({ id: `ci_${tag}_van`, type: 'vanity', x: rx + baW - 0.34, z: rz + baD / 2, rotation: -Math.PI / 2, scale: 0.82 });
+    };
+
+    // 1. Place South-Left Bedrooms (anchored at south wall z = hW - bD)
+    let curX = -hL;
+    for (let i = 0; i < southBeds; i++) {
+      placeBedroom(curX, hW - bD, 'north');
+      curX += bW;
+    }
+
+    // 2. Place South-Right Bathrooms (anchored at south-east corner going left)
+    let rightX = hL;
+    for (let i = 0; i < southBaths; i++) {
+      rightX -= baW;
+      placeBathroom(rightX, hW - baD, 'north');
+    }
+
+    // Front Entry Door centered in the hallway gap between South Bedrooms & South Bathrooms
+    const hallCenterX = (curX + rightX) / 2;
+    const frontT = 1 - (hallCenterX - (-hL)) / L;
+    openings.push({
+      id: 'co_front',
+      wallId: 'cw_s',
+      type: 'door_single',
+      t: Math.max(0.08, Math.min(0.92, frontT)),
+      width: 1.05,
+      height: 2.18,
+      sillHeight: 0,
+      color: '#7c4d2b',
+    });
+    floors.push({ id: 'cf_entry', x: hallCenterX - 1.1, z: hW, w: 2.2, d: 3.4, material: 'stone', label: 'Entry Path' });
+
+    // 3. Place overflow North-West Bedrooms & Bathrooms (when user chooses 3-5 bedrooms or 3-4 bathrooms!)
+    let northCurX = -hL;
+    for (let i = 0; i < northBeds; i++) {
+      placeBedroom(northCurX, -hW, 'south');
+      northCurX += bW;
+    }
+    for (let i = 0; i < northBaths; i++) {
+      placeBathroom(northCurX, -hW, 'south');
+      northCurX += baW;
+    }
+
+    // 4. Open-Concept Living, Dining, Kitchen & Laundry in the North-East core (x: northCurX .. hL, z: -hW .. splitZ)
+    const coreW = hL - northCurX;
+    const kitW = Math.min(3.8, coreW * 0.44);
+    const kitX = hL - kitW;
+    const coreD = splitZ - (-hW);
+
+    floors.push({ id: 'cf_kit', x: kitX, z: -hW, w: kitW, d: coreD, material: 'tile', label: 'Kitchen & Laundry' });
+
+    // Patio sliding door & Kitchen window on North wall
+    const livMidX = northCurX + (kitX - northCurX) * 0.5;
+    openings.push({
+      id: 'co_patio',
+      wallId: 'cw_n',
+      type: 'door_double',
+      t: Math.max(0.08, Math.min(0.92, (livMidX - (-hL)) / L)),
+      width: Math.min(2.2, (kitX - northCurX) * 0.55),
+      height: 2.18,
+      sillHeight: 0,
+      color: '#334155',
+    });
+    openings.push({
+      id: 'co_kwin',
+      wallId: 'cw_n',
+      type: 'window_std',
+      t: Math.max(0.08, Math.min(0.92, ((kitX + hL) / 2 - (-hL)) / L)),
+      width: Math.min(1.5, kitW - 0.7),
+      height: 1.28,
+      sillHeight: 0.95,
+      color: '#334155',
+    });
+
+    // Living Room furniture (Sectional, Live Running TV, AC, Indoor Plants)
+    const livZ = -hW + coreD * 0.52;
+    items.push(
+      { id: 'ci_sec', type: 'sectional', x: northCurX + 1.55, z: livZ, rotation: Math.PI / 2, scale: 0.95 },
+      { id: 'ci_tv', type: 'tv_console', x: kitX - 0.75, z: livZ, rotation: -Math.PI / 2, scale: 0.95, tvChannel: 'ocean' },
+      { id: 'ci_ac_liv', type: 'ac_indoor', x: livMidX, z: -hW + 0.22, rotation: 0, scale: 1 },
       { id: 'ci_acout', type: 'ac_outdoor', x: -hL - 0.55, z: -hW + 1.0, rotation: -Math.PI / 2, scale: 1 },
-      // Kitchen w/ lit stove & Laundry
-      { id: 'ci_stove', type: 'stove', x: hL - 0.55, z: -hW + 1.8, rotation: -Math.PI / 2, scale: 1, stoveFlame: 'high' },
-      { id: 'ci_sink', type: 'kitchen_sink', x: (kitX + hL) / 2, z: -hW + 0.45, rotation: 0, scale: 1 },
-      { id: 'ci_fridge', type: 'fridge', x: kitX + 0.65, z: -hW + 0.5, rotation: 0, scale: 1 },
-      { id: 'ci_washer', type: 'washer', x: hL - 0.55, z: splitZ - 0.6, rotation: -Math.PI / 2, scale: 1 },
-      { id: 'ci_dryer', type: 'dryer', x: hL - 0.55, z: splitZ - 1.35, rotation: -Math.PI / 2, scale: 1 },
-      // Bedroom w/ clothes wardrobe
-      { id: 'ci_bed', type: 'queen_bed', x: -hL + 1.3, z: (splitZ + hW) / 2, rotation: Math.PI / 2, scale: 1 },
-      { id: 'ci_ward', type: 'wardrobe', x: bedX - 1.1, z: splitZ + 0.48, rotation: 0, scale: 1, wardrobeOpen: true },
-      // Bathroom
-      { id: 'ci_tub', type: 'bathtub', x: hL - 1.1, z: hW - 0.55, rotation: Math.PI, scale: 1 },
-      { id: 'ci_van', type: 'vanity', x: (bathX + hL) / 2, z: splitZ + 0.45, rotation: 0, scale: 1 },
-      { id: 'ci_toi', type: 'toilet', x: bathX + 0.55, z: hW - 0.55, rotation: Math.PI, scale: 1 },
+      // Kitchen (Gas Stove with Flames, Sink, Fridge) & Laundry (Washer, Dryer)
+      { id: 'ci_stove', type: 'stove', x: hL - 0.55, z: -hW + 1.55, rotation: -Math.PI / 2, scale: 1, stoveFlame: 'high' },
+      { id: 'ci_sink', type: 'kitchen_sink', x: kitX + kitW * 0.52, z: -hW + 0.45, rotation: 0, scale: 0.95 },
+      { id: 'ci_fridge', type: 'fridge', x: kitX + 0.55, z: -hW + 0.50, rotation: 0, scale: 0.95 },
+      { id: 'ci_washer', type: 'washer', x: hL - 0.55, z: splitZ - 0.55, rotation: -Math.PI / 2, scale: 1 },
+      { id: 'ci_dryer', type: 'dryer', x: hL - 0.55, z: splitZ - 1.30, rotation: -Math.PI / 2, scale: 1 },
       // Plants & Trees
-      { id: 'ci_p1', type: 'monstera', x: -hL + 0.6, z: splitZ - 0.55, rotation: 0.3, scale: 1 },
-      { id: 'ci_p2', type: 'fiddle_fig', x: kitX - 0.6, z: -hW + 0.65, rotation: 0, scale: 1 },
-      { id: 'ci_t1', type: 'oak_tree', x: -hL - 4.2, z: -hW - 2.4, rotation: 0, scale: 1 },
-      { id: 'ci_t2', type: 'pine_tree', x: hL + 4.5, z: -hW - 3.0, rotation: 0, scale: 1 },
-    ];
+      { id: 'ci_p1', type: 'monstera', x: northCurX + 0.60, z: splitZ - 0.55, rotation: 0.3, scale: 1 },
+      { id: 'ci_p2', type: 'fiddle_fig', x: kitX - 0.55, z: -hW + 0.65, rotation: 0, scale: 1 },
+      { id: 'ci_t1', type: 'oak_tree', x: -hL - 4.4, z: -hW - 2.6, rotation: 0, scale: 1 },
+      { id: 'ci_t2', type: 'pine_tree', x: hL + 4.8, z: -hW - 3.2, rotation: 0, scale: 1 }
+    );
 
     if (includeKids) {
       const kw = 3.6;
@@ -549,7 +730,7 @@ export class Store {
         { id: 'cw_ks', x1: -hL - kw, z1: kd / 2, x2: -hL, z2: kd / 2, height: wallHeight, thickness: 0.18, color: '#eef4ff' }
       );
       openings.push(
-        { id: 'co_kdoor', wallId: 'cw_w', type: 'door_single', t: 0.58, width: 0.92, height: 2.1, sillHeight: 0, color: '#3b82f6' },
+        { id: 'co_kdoor', wallId: 'cw_w', type: 'door_single', t: 0.52, width: 0.92, height: 2.1, sillHeight: 0, color: '#3b82f6' },
         { id: 'co_kwin2', wallId: 'cw_kw', type: 'window_wide', t: 0.5, width: 2.0, height: 1.35, sillHeight: 0.85, color: '#334155' }
       );
       floors.push({ id: 'cf_kids', x: -hL - kw, z: -kd / 2, w: kw, d: kd, material: 'playfloor', label: 'Kids Place' });
@@ -605,7 +786,7 @@ export class Store {
     }
 
     this.plan = {
-      name: `Custom Home (${this.formatLength(L)} × ${this.formatLength(W)})`,
+      name: `${nBeds} Bed • ${nBaths} Bath Home (${this.formatLength(L)} × ${this.formatLength(W)})`,
       roofColor: '#334155',
       walls,
       openings,
